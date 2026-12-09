@@ -237,7 +237,7 @@ def parse_authors_from_ref(author_raw: str) -> tuple[list[str], bool, str | None
     if not clean_full:
         return [], False, None
 
-    # Mevzuat / Kanun tespiti (ör. "Yabancılar ve Uluslararası Koruma Kanunu, Kanun No. 6458")
+    # Mevzuat / Kanun tespiti (ör. "Fikir ve Sanat Eserleri Kanunu, Kanun No. 5846")
     law_match = re.search(r"kanun\s+no\.?\s*(\d+)", clean_full, re.IGNORECASE)
     if law_match:
         law_num = law_match.group(1)
@@ -322,7 +322,7 @@ def parse_references(ref_lines: list[tuple[int, str]]) -> list[ReferenceEntry]:
 
         acronyms: set[str] = set()
         if is_corp:
-            # Kurum adından büyük harf kısaltma adayı (ör. Göç İdaresi Başkanlığı -> gib)
+            # Kurum adından büyük harf kısaltma adayı (ör. Türk Dil Kurumu -> tdk)
             words = [w for w in re.split(r"\s+", author_raw.rstrip(".")) if w and w[0].isupper()]
             if 2 <= len(words) <= 6:
                 acronyms.add(normalize_ascii("".join(w[0] for w in words)))
@@ -537,7 +537,7 @@ def extract_narrative_author(
     if m_acr:
         return m_acr.group(1).strip()
 
-    # 2. Kanun adı: "... 6458 sayılı Yabancılar ve Uluslararası Koruma Kanunu'nun"
+    # 2. Kanun adı: "... 5846 sayılı Fikir ve Sanat Eserleri Kanunu'nun"
     m_law = re.search(
         r"(\d{3,5}\s+sayılı\s+[A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşü\s]+?Kanunu(?:['’][a-zçğıöşü]+)?)\s*$",
         clause,
@@ -568,7 +568,7 @@ def extract_narrative_author(
     if m_two:
         return m_two.group(1).strip()
 
-    # 6. Çok sözcüklü özel/kurum adı (ör. "Göç İdaresi Başkanlığı" veya "Translators without Borders ve Save the Children")
+    # 6. Çok sözcüklü özel/kurum adı (ör. "Türk Dil Kurumu" veya "World Health Organization")
     m_multi = re.search(
         r"([A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşüÆæ\-]+(?:\s+(?:ve|and|of|for|the|without|in|on)?\s*[A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşüÆæ\-]+){1,6}(?:['’][a-zçğıöşü]+)?)\s*$",
         clause,
