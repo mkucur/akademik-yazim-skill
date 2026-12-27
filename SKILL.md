@@ -9,6 +9,7 @@ description: >-
   formatting, quantitative/qualitative/mixed methodology or reproducible data
   analysis review, or drafting and editing natural Turkish academic prose
   calibrated to the Ateşman (1997) 30–60 readability range.
+license: MIT
 ---
 
 # Akademik Araştırma, Yazım ve Tez Değerlendirme Becerisi (v2)

@@ -1,6 +1,14 @@
 # akademik-yazim — Akademik Araştırma, Tez Yazımı ve Doğrulama Becerisi
 
-> **English Summary:** `akademik-yazim` is a modular, zero-dependency AI Agent Skill for graduate-level academic research, thesis/proposal writing, literature synthesis, methodological review, peer-reviewed journal workflows (IMRaD & Response to Reviewers), APA 7 / Crossref bibliography verification, and Turkish readability calibration (Ateşman, 1997; target range: 30–60). Built on the **Progressive Disclosure** architecture for Google Antigravity, Skillshare, Gemini CLI, Claude Code, OpenCode, and universal `.agents/skills/` environments, it combines strict anti-hallucination rules with two standalone Python 3 standard-library CLI validators (`atesman_denetle.py` and `kaynakca_dogrula.py`).
+> **English Summary:** `akademik-yazim` is a modular, zero-dependency Agent Skill, built first for Claude (Claude Code and claude.ai) and usable with any agent that reads `SKILL.md`, for graduate-level academic research, thesis/proposal writing, literature synthesis, methodological review, peer-reviewed journal workflows (IMRaD & Response to Reviewers), APA 7 / Crossref bibliography verification, and Turkish readability calibration (Ateşman, 1997; target range: 30–60). It also works with Codex, Gemini CLI, Antigravity, OpenCode, Cursor and GitHub Copilot. Built on the **Progressive Disclosure** architecture, it combines strict anti-hallucination rules with two standalone Python 3 standard-library CLI validators (`atesman_denetle.py` and `kaynakca_dogrula.py`).
+
+**Hızlı kurulum (Claude Code):**
+
+```bash
+git clone https://github.com/mkucur/akademik-yazim-skill.git ~/.claude/skills/akademik-yazim
+```
+
+Sonra Claude'a *"akademik-yazim ile tez.docx dosyasını denetle"* yazmanız yeterlidir. claude.ai ve diğer yapay zekâ araçları için [Bölüm 3](#3-kurulum)'e bakın.
 
 ---
 
@@ -13,7 +21,7 @@ Yapay zekâ destekli akademik araştırma ve yazım süreçlerinde dört yapısa
 - **Kaynak, Künye ve DOI Halüsinasyonunu Önleme:** Kaynak keşfi, kimlik doğrulaması, içerik okuması ve iddiaya uygunluk değerlendirmesi birbirinden ayrı işlemler olarak tanımlanır. Yalnızca Python 3 standart kütüphanesiyle çalışan `kaynakca_dogrula.py` aracı, metin içi APA 7 atıfları ile `Kaynakça` arasındaki bire bir eşleşmeyi ve Crossref REST API üzerinden DOI çözümlenmesini, yazar/yıl/başlık uyumunu ve geri çekilme (*retraction*) durumunu otomatik olarak denetler.
 - **Erişim Düzeyi ve Kanıt Şeffaflığı:** Tam metni incelenen eserler, yalnızca özgün özeti görülen çalışmalar ve yalnızca bibliyografik kaydına ulaşılan yayınlar için açık kullanım sınırları koyar. Yalnızca özeti okunan bir makaleden sayfa numaralı doğrudan alıntı üretilmesini veya okunmamış birincil kaynağın kaynakçaya eklenmesini engeller.
 - **Doğal Akademik Türkçe ve Ateşman (1997) 30–60 Kalibrasyonu:** Yüksek lisans ve doktora düzeyini gereksiz isimleştirmelerle veya takibi güç yan cümle zincirleriyle eşitlemez. `atesman_denetle.py` aracı; yazarın Türkçe düz yazısını Ateşman (1997) okunabilirlik ölçeğinde **30–60 puan** bandında tutar, yapay zekâya özgü mekanik kalıpları (*"yalnızca X değil, aynı zamanda Y"*, *"önemle belirtmek gerekir"*, *"bu da … göstermektedir"* vb.), APA 7 dışı `(Soyad, yıl: sayfa)` hatalarını, düz/kıvrık tırnak karışımlarını ve unutulmuş yer tutucuları satır numarasıyla yakalar.
-- **Kademeli Açılım (*Progressive Disclosure*) Mimarisi:** Ana `SKILL.md` dosyası yalnızca her görevde geçerli çekirdek dürüstlük ilkelerini ve görev yönlendirme tablosunu içerir (~116 satır). Ayrıntılı referans kılavuzları ve şablonlar yalnızca ilgili görev türü tetiklendiğinde okunur; böylece modelin bağlam penceresi (*context window*) gereksiz kurallarla şişmez.
+- **Kademeli Açılım (*Progressive Disclosure*) Mimarisi:** Ana `SKILL.md` dosyası yalnızca her görevde geçerli çekirdek dürüstlük ilkelerini ve görev yönlendirme tablosunu içerir (~120 satır). Ayrıntılı referans kılavuzları ve şablonlar yalnızca ilgili görev türü tetiklendiğinde okunur; böylece modelin bağlam penceresi (*context window*) gereksiz kurallarla şişmez.
 
 ---
 
@@ -23,6 +31,7 @@ Yapay zekâ destekli akademik araştırma ve yazım süreçlerinde dört yapısa
 akademik-yazim/
 ├── SKILL.md                                        # Çekirdek ilkeler, görev yönlendirme tablosu ve son kontrol kapısı
 ├── README.md                                       # Açık kaynak kurulum, mimari ve CLI kullanım dokümantasyonu
+├── LICENSE                                         # MIT lisansı
 ├── .gitignore                                      # Python önbellek ve geçici dosya dışlama kuralları
 ├── references/
 │   ├── kaynak-dogrulama-ve-apa7.md                 # Kaynak arama sırası, erişim düzeyi tablosu, sentez ve APA 7
@@ -53,51 +62,91 @@ akademik-yazim/
 
 ---
 
-## 3. Kurulum Seçenekleri
+## 3. Kurulum
 
-Betikler **yalnızca Python 3 standart kütüphanesini** (`python3 >= 3.9`) kullanır; `pip install` ile herhangi bir haricî paket kurulmasına gerek yoktur.
+Betikler **yalnızca Python 3 standart kütüphanesini** (`python3 >= 3.9`) kullanır; `pip install` ile herhangi bir haricî paket kurulmasına gerek yoktur. Kurulum klasörünün adı her araçta `akademik-yazim` olmalıdır.
 
-### 3.1. Skillshare CLI ile Global Kurulum (Önerilen)
+### 3.1. Claude Code (Önerilen)
 
-Sisteminizde [Skillshare](https://github.com/runkids/skillshare) yüklüyse tek komutla paketi indirip tüm bağlı araçlarınıza (Antigravity, Gemini CLI, Claude Code, OpenCode, Universal `.agents/skills`) senkronize edebilirsiniz:
+**Tüm projelerinizde kullanmak için:**
+
+```bash
+git clone https://github.com/mkucur/akademik-yazim-skill.git ~/.claude/skills/akademik-yazim
+```
+
+**Yalnızca bir tez veya makale projesinde kullanmak için** (proje kök dizininde):
+
+```bash
+git clone https://github.com/mkucur/akademik-yazim-skill.git .claude/skills/akademik-yazim
+```
+
+- **Kullanım:** Claude, akademik yazım istediğinizde beceriyi kendiliğinden devreye alır. Doğrudan çağırmak için `/akademik-yazim` yazın.
+- **Denetim:** `/skills` komutu, becerinin yüklenip yüklenmediğini gösterir.
+- **Güncelleme:** `git -C ~/.claude/skills/akademik-yazim pull`
+
+Örnek istekler:
+
+```text
+akademik-yazim ile tez.docx dosyasının atıflarını ve okunabilirliğini denetle.
+Bu bölümdeki uzun cümleleri böl, anlamı ve atıfları koru.
+Hakem raporuna madde madde yanıt taslağı hazırla.
+```
+
+### 3.2. claude.ai
+
+1. Klasör adı doğru olan bir ZIP dosyası üretin. GitHub'ın *Download ZIP* düğmesi klasörü farklı adlandırdığı için yükleme hata verebilir.
+
+   ```bash
+   git clone https://github.com/mkucur/akademik-yazim-skill.git
+   cd akademik-yazim-skill
+   git archive --format=zip --prefix=akademik-yazim/ -o ../akademik-yazim.zip HEAD
+   ```
+
+2. *Settings > Capabilities* altında kod çalıştırma ve dosya oluşturma özelliğini açın.
+3. [claude.ai/plugins](https://claude.ai/plugins) sayfasında *Add > Upload plugin* ile ZIP dosyasını yükleyin. Menüde *Customize* görünüyorsa yol *Customize > Skills > + > Create skill > Upload a skill* biçimindedir.
+
+Çalışma ortamının internet erişimi kapalıysa Crossref sorgusu yapılamaz. Bu durumda `kaynakca_dogrula.py` betiği `--offline` ile yalnızca atıf–kaynakça eşleşmesini denetler. Ayrıntılar için Claude'un [beceri kullanım sayfasına](https://support.claude.com/en/articles/12512180-use-skills-in-claude) bakın.
+
+### 3.3. Diğer Yapay Zekâ Araçları
+
+Paket, açık [Agent Skills](https://agentskills.io) biçimini izler ve Claude'a özgü bir komut içermez. Aynı klasörü aracınızın beceri dizinine koymanız yeterlidir:
+
+| Araç | Tüm projeler için | Tek proje için |
+| :--- | :--- | :--- |
+| **OpenAI Codex** | `~/.agents/skills/` | `.agents/skills/` |
+| **Gemini CLI** | `~/.gemini/skills/` veya `~/.agents/skills/` | `.gemini/skills/` veya `.agents/skills/` |
+| **Google Antigravity** | `~/.gemini/config/skills/` veya `~/.agents/skills/` | `.agents/skills/` |
+| **OpenCode** | `~/.config/opencode/skills/`, `~/.claude/skills/` veya `~/.agents/skills/` | `.opencode/skills/`, `.claude/skills/` veya `.agents/skills/` |
+| **Cursor** | `~/.cursor/skills/` veya `~/.agents/skills/` | `.cursor/skills/` veya `.agents/skills/` |
+| **GitHub Copilot** | `~/.copilot/skills/` veya `~/.agents/skills/` | `.github/skills/`, `.claude/skills/` veya `.agents/skills/` |
+
+**Claude ile diğer araçları birlikte kullanıyorsanız** tek kopya indirip bağlayın (Linux/macOS):
+
+```bash
+git clone https://github.com/mkucur/akademik-yazim-skill.git ~/.agents/skills/akademik-yazim
+mkdir -p ~/.claude/skills
+ln -s ~/.agents/skills/akademik-yazim ~/.claude/skills/akademik-yazim
+```
+
+[Skillshare](https://github.com/runkids/skillshare) kullanıyorsanız aynı işi tek komut yapar:
 
 ```bash
 skillshare install mkucur/akademik-yazim-skill -g && skillshare sync -g
 ```
 
-### 3.2. Antigravity Çalışma Alanı (Proje Bazlı) Kurulumu
-
-Beceriyi yalnızca belirli bir tez veya makale projesinde etkinleştirmek (ve ekip/danışman çalışma alanında sürüm kontrolüne dâhil etmek) için proje kök dizininizde çalıştırın:
-
-```bash
-git clone https://github.com/mkucur/akademik-yazim-skill.git .agents/skills/akademik-yazim
-```
-
-Antigravity, çalışma alanındaki `.agents/skills/*/SKILL.md` dosyalarını otomatik olarak keşfeder.
-
-### 3.3. Antigravity Global Kurulum (Tek Kullanıcı / Tüm Projeler)
-
-Skillshare kullanmadan doğrudan Antigravity global beceri dizinine kurmak için:
-
-```bash
-git clone https://github.com/mkucur/akademik-yazim-skill.git ~/.gemini/config/skills/akademik-yazim
-```
-
-### 3.4. Diğer Yapay Zekâ Kodlama ve Yazım Araçlarıyla Kullanım
-
-Paket standart `SKILL.md` (YAML frontmatter + göreli Markdown bağlantıları) yapısını izlediği için diğer ajan ortamlarında da doğrudan çalışır:
-
-- **Gemini CLI:** `~/.gemini/skills/akademik-yazim`
-- **Claude Code:** `~/.claude/skills/akademik-yazim` veya `<proje_dizini>/.claude/skills/akademik-yazim`
-- **OpenCode:** `~/.config/opencode/skills/akademik-yazim`
-- **Evrensel `.agents` standardını destekleyen araçlar:** `~/.agents/skills/akademik-yazim` veya `<proje_dizini>/.agents/skills/akademik-yazim`
-- **Manuel / Web Tabanlı LLM Kullanımı:** `SKILL.md` dosyasını ve görevinize karşılık gelen `references/*.md` kılavuzunu çalışma talimatı olarak sohbete ekleyebilir; üretilen Markdown metinlerini yerel terminalinizde `scripts/` altındaki iki Python aracıyla denetleyebilirsiniz.
+**Beceri desteği olmayan araçlarda** `SKILL.md` dosyasını ve görevinize uyan `references/*.md` kılavuzunu sohbete ekleyin; metni kendi terminalinizde `scripts/` altındaki betiklerle denetleyin.
 
 ---
 
 ## 4. Doğrulama Betiklerinin Kullanımı
 
-İki betik de `.md`, `.txt` ve `.docx` dosyalarını doğrudan okur; Word dosyası değiştirilmez. Dipnotlar denetlenmez, varsa sayısı bildirilir. Enstitünüz `(Soyad, yıl: sayfa)` biçimini istiyorsa iki betiğe de `--atif-bicimi auae` ekleyin.
+İki betik de `.md`, `.txt` ve `.docx` dosyalarını doğrudan okur; Word dosyası değiştirilmez. Dipnotlar denetlenmez, varsa sayısı bildirilir. Claude ve diğer ajanlar betikleri kendileri çalıştırır; aşağıdaki komutlar elle kullanım içindir. Enstitünüz `(Soyad, yıl: sayfa)` biçimini istiyorsa iki betiğe de `--atif-bicimi auae` ekleyin.
+
+Komutlarda geçen `$SKILL`, kurulum klasörünüzdür; farklı bir yere kurduysanız yolu değiştirin:
+
+```bash
+SKILL=~/.claude/skills/akademik-yazim
+```
 
 ### 4.1. Okunabilirlik, Kelime Sayımı ve Üslup Denetçisi (`scripts/atesman_denetle.py`)
 
@@ -107,18 +156,18 @@ Ateşman (1997) formülünü ($\text{Puan} = 198{,}825 - 40{,}175 \times \frac{\
 
 ```bash
 # Okunaklı Türkçe analiz raporu (kelime sayımı + genel/bölüm/paragraf Ateşman + üslup taraması)
-python3 .agents/skills/akademik-yazim/scripts/atesman_denetle.py makale.md
+python3 "$SKILL/scripts/atesman_denetle.py" makale.md
 
 # Belirli bir kelime aralığı (5000–6000) ve sıkı denetim (--strict) kapısı
-python3 .agents/skills/akademik-yazim/scripts/atesman_denetle.py makale.md \
+python3 "$SKILL/scripts/atesman_denetle.py" makale.md \
   --min-words 5000 --max-words 6000 --strict
 
 # Otomasyon veya ajan iş akışları için saf JSON çıktısı ve dosyaya kayıt
-python3 .agents/skills/akademik-yazim/scripts/atesman_denetle.py makale.md \
+python3 "$SKILL/scripts/atesman_denetle.py" makale.md \
   --json --json-out denetim_okunabilirlik.json
 
 # Standart girdiden (stdin) tek bir paragrafı hızlıca ölçme
-cat taslak_paragraf.md | python3 .agents/skills/akademik-yazim/scripts/atesman_denetle.py -
+cat taslak_paragraf.md | python3 "$SKILL/scripts/atesman_denetle.py" -
 ```
 
 **Raporlanan ölçütler ve çıkış kodları:**
@@ -135,17 +184,17 @@ Metin gövdesindeki anlatısal (`Piller (2016)`, `International Organization for
 
 ```bash
 # Tam doğrulama: yerel bire bir APA 7 eşleşmesi + canlı Crossref REST API sorgusu
-python3 .agents/skills/akademik-yazim/scripts/kaynakca_dogrula.py makale.md --strict
+python3 "$SKILL/scripts/kaynakca_dogrula.py" makale.md --strict
 
 # Crossref "polite pool" için kurumsal/kişisel e-posta ve istek hızı tanımlama
-python3 .agents/skills/akademik-yazim/scripts/kaynakca_dogrula.py makale.md \
+python3 "$SKILL/scripts/kaynakca_dogrula.py" makale.md \
   --mailto <eposta> --timeout 12 --delay 0.2 --strict
 
 # İnternet bağlantısı olmayan ortamlarda yalnızca yerel APA 7 eşleşme ve biçim denetimi
-python3 .agents/skills/akademik-yazim/scripts/kaynakca_dogrula.py makale.md --offline --strict
+python3 "$SKILL/scripts/kaynakca_dogrula.py" makale.md --offline --strict
 
 # JSON çıktısı üretme
-python3 .agents/skills/akademik-yazim/scripts/kaynakca_dogrula.py makale.md --offline --json
+python3 "$SKILL/scripts/kaynakca_dogrula.py" makale.md --offline --json
 ```
 
 **Yakalanan hata türleri ve çıkış kodları:**
@@ -174,3 +223,9 @@ Paketteki `resources/akdeniz_auae_tez_bicim_rehberi.md` dosyası, bir lisansüst
 
 - **Sıfır veri ve işlem uydurma:** Bu beceri; yapılmamış saha çalışmasını, çalıştırılmamış istatistiksel analizi, okunmamış birincil eseri veya doğrulanmamış etik kurul onayını gerçekmiş gibi sunan metin üretimini kesin biçimde reddeder.
 - **Şeffaf yapay zekâ kullanım beyanı:** Metnin doğal ve okunabilir bir akademik Türkçeyle kaleme alınması, üniversitenizin, enstitünüzün (ör. YÖK ve ilgili lisansüstü enstitü ilkeleri) veya hedeflediğiniz hakemli derginin zorunlu tuttuğu **yapay zekâ kullanım beyanını kaldırmak veya gizlemek için gerekçe olamaz**. Araştırmacılar, literatür keşfi, dil/okunabilirlik düzenlemesi veya biçimsel doğrulama aşamalarında aldıkları yapay zekâ desteğinin kapsamını ilgili kurum ve yayıncı politikalarına uygun biçimde şeffafça beyan etmelidir.
+
+---
+
+## 7. Lisans
+
+Bu proje [MIT lisansı](LICENSE) ile yayımlanır. Telif ve lisans bildirimini koruyarak ticari kullanım dâhil serbestçe kullanabilir, değiştirebilir ve paylaşabilirsiniz.
