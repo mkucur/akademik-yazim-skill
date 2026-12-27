@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Türkçe akademik Markdown metinleri için Ateşman (1997) okunabilirlik, kelime sayımı ve APA 7 / üslup denetim aracı.
+"""Türkçe akademik Markdown ve Word (.docx) metinleri için Ateşman (1997) okunabilirlik, kelime sayımı ve APA 7 / üslup denetim aracı.
 
 Yalnızca Python 3 standart kütüphanesini kullanır; dış bağımlılık gerektirmez.
 
@@ -8,12 +8,14 @@ Yalnızca Python 3 standart kütüphanesini kullanır; dış bağımlılık gere
    - toplam_kelime_wc_w: Dosyadaki boşlukla ayrılmış tüm birimler (wc -w eşdeğeri)
    - toplam_kelime_temiz: Markdown işaretlerinden arındırılmış gerçek kelime sayısı
    - govde_nesir_kelime: Kaynakça/References, tablolar (|...|) ve blok alıntılar (> ...) hariç gövde kelime sayısı
-2. Ateşman (1997) okunabilirlik analizi (hedef: 40–70 puan):
+2. Ateşman (1997) okunabilirlik analizi (hedef: 30–60 puan; amaç uzun ve iç içe cümleleri önlemek):
    - Formül: 198,825 - 40,175 * (hece / kelime) - 2,610 * (kelime / cümle)
-   - Yalnızca yazarın Türkçe düz yazı paragrafları ölçülür (Abstract, Kaynakça, başlıklar, meta satırlar, tablolar ve blok alıntılar hariç)
-   - Genel puan, ana bölüm (##) puanları, 40–70 aralığı dışındaki paragraflar ve uç cümle oranları raporlanır
+   - Parantez içi atıflar puana girmez; ünlüsü olmayan birimler (2015, TDK vb.) hece ortalamasını düşürmez
+   - Yalnızca yazarın Türkçe düz yazı paragrafları ölçülür (Abstract, Kaynakça, başlıklar, meta satırlar,
+     kapak satırları, tablo/şekil etiketleri, tablolar ve blok alıntılar hariç)
+   - Genel puan, ana bölüm (##) puanları, 30–60 aralığı dışındaki paragraflar ve çok uzun cümleler raporlanır
 3. Akademik biçim ve üslup tarayıcısı:
-   - APA 7 dışı '(Soyad, yıl: sayfa)' atıf biçimi tespiti
+   - APA 7 dışı '(Soyad, yıl: sayfa)' atıf biçimi tespiti (--atif-bicimi auae ile kapatılır)
    - Mekanik tekrar kalıpları ve belirsiz kaynak kalıpları
    - Doldurulmamış yer tutucu (TODO/TBD/[eklenecek] vb.) tespiti
    - Tırnak / kesme işareti biçim tutarlılığı (düz vs. kıvrık karışımı) ve emoji kontrolü
@@ -29,15 +31,34 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from belge_oku import BelgeOkumaHatasi, belge_oku
+
+ATESMAN_ALT = 30.0
+ATESMAN_UST = 60.0
+COK_UZUN_CUMLE = 25  # bu kelime sayısını aşan cümleler bölünmesi için ayrıca listelenir
+
 TURKISH_VOWELS = set("aeıioöuüAEIİOÖUÜâîûÂÎÛ")
 
+# Ardından büyük harf gelse de cümle bitirmeyen kısaltmalar (unvan, "bkz." vb.)
 ABBREVIATIONS = {
-    "vd", "s", "m", "dr", "prof", "doç", "yrd", "av", "vb", "ör", "bkz",
-    "bs", "yay", "haz", "çev", "ed", "der", "c", "no", "sy", "yy", "vs",
-    "km", "cm", "mm", "kg", "gr", "lt", "dk", "sn", "sa", "kr", "tl",
-    "st", "mad", "fık", "b", "akt", "krş", "yak", "örn", "ay", "göst",
-    "t.c", "m.ö", "m.s", "a.ş", "ltd", "şti", "inc", "vol", "pp", "et al",
+    "dr", "prof", "doç", "yrd", "öğr", "arş", "av", "bkz", "ör", "örn", "krş", "akt",
+    "haz", "çev", "ed", "yay", "st", "ltd", "t.c", "m.ö", "m.s", "a.ş", "et al",
 }
+
+# Cümle sonunda da bulunabilen kısaltmalar ("böyle der.", "altı ay.", "şekil vb."):
+# ardından büyük harfle başlayan sözcük gelirse nokta cümle sonu sayılır.
+SENTENCE_END_ABBREVIATIONS = {
+    "vd", "vb", "vs", "s", "m", "b", "c", "no", "sy", "yy", "bs", "der", "ay", "yak", "göst",
+    "mad", "fık", "km", "cm", "mm", "kg", "gr", "lt", "dk", "sn", "sa", "kr", "tl",
+    "şti", "inc", "vol", "pp",
+}
+
+_YIL = r"(?:(?:19|20)\d{2}[a-z]?|t\.y\.|n\.d\.)"
+_ATIF = (
+    rf"(?:[^;()]*?,\s*)?{_YIL}(?:\s*,\s*{_YIL})*"
+    r"(?:\s*,\s*(?:s|ss|p|pp|m|par|böl)\.[^;()]*|\s*:\s*\d[^;()]*)?"
+)
+PAREN_CITATION_RE = re.compile(rf"\s*\(\s*{_ATIF}(?:\s*;\s*{_ATIF})*\s*\)")
 
 STYLE_PATTERNS: list[tuple[str, str]] = [
     ("yalnizca_degil_ayni_zamanda", r"\byalnızca\b[^.!?]{1,80}\bdeğil,?\s*aynı zamanda\b"),
@@ -134,13 +155,17 @@ def split_sentences(text: str) -> list[str]:
         lambda m: m.group(1) + "\x03",
         protected,
     )
-    abbr_pattern = r"\b(" + "|".join(re.escape(a) for a in sorted(ABBREVIATIONS, key=len, reverse=True)) + r")\."
-    protected = re.sub(
-        abbr_pattern,
-        lambda m: m.group(1) + "\x03",
-        protected,
-        flags=re.IGNORECASE,
-    )
+    for abbreviations, lookahead in (
+        (ABBREVIATIONS, ""),
+        (SENTENCE_END_ABBREVIATIONS, r"(?!\s+[\"“‘'(]?(?-i:[A-ZÇĞİÖŞÜÂÎÛ]))"),
+    ):
+        alternatives = "|".join(re.escape(a) for a in sorted(abbreviations, key=len, reverse=True))
+        protected = re.sub(
+            rf"\b({alternatives})\.{lookahead}",
+            lambda m: m.group(1) + "\x03",
+            protected,
+            flags=re.IGNORECASE,
+        )
     protected = re.sub(r"\.\.\.(?=\s+[a-zçğıöşüâîû])", "\x02", protected)
     protected = protected.replace("...", "\x01")
 
@@ -153,12 +178,28 @@ def split_sentences(text: str) -> list[str]:
     return sentences
 
 
+def strip_citations(text: str) -> str:
+    """Parantez içi atıfları çıkarır; '(10 Aralık 2026)' gibi açıklama parantezlerine dokunmaz."""
+    return PAREN_CITATION_RE.sub("", text)
+
+
+def is_scorable_prose(text: str, is_list: bool) -> bool:
+    """Kapak satırı, imza ve tablo/şekil etiketi gibi cümle olmayan kısa satırları ayırır."""
+    words = tokenize_words(text)
+    if len(words) < 3:
+        return False
+    if is_list or len(words) > 40:
+        return True
+    return bool(re.search(r"[.!?…:;][\"”’')\]]*$", strip_markdown_inline(text).strip()))
+
+
 def compute_atesman(words: list[str], sentences: list[str]) -> dict[str, Any]:
     kelime_sayisi = len(words)
     cumle_sayisi = max(len(sentences), 1) if kelime_sayisi > 0 else 0
     hece_sayisi = count_syllables_text(words)
+    heceli_kelime = sum(1 for w in words if count_syllables_word(w) > 0)
 
-    if kelime_sayisi == 0 or cumle_sayisi == 0:
+    if heceli_kelime == 0 or cumle_sayisi == 0:
         return {
             "kelime_sayisi": 0,
             "cumle_sayisi": 0,
@@ -169,7 +210,7 @@ def compute_atesman(words: list[str], sentences: list[str]) -> dict[str, Any]:
             "atesman_duzeyi": "Veri yok",
         }
 
-    ort_hece = hece_sayisi / kelime_sayisi
+    ort_hece = hece_sayisi / heceli_kelime
     ort_cumle = kelime_sayisi / cumle_sayisi
     puan = 198.825 - 40.175 * ort_hece - 2.610 * ort_cumle
     return {
@@ -329,7 +370,7 @@ def parse_markdown(text: str) -> dict[str, Any]:
     }
 
 
-def run_style_audit(text: str) -> dict[str, Any]:
+def run_style_audit(text: str, atif_bicimi: str = "apa7") -> dict[str, Any]:
     lines = text.splitlines()
     mekanik_kaliplar: list[dict[str, Any]] = []
     apa_hatalari: list[dict[str, Any]] = []
@@ -374,7 +415,7 @@ def run_style_audit(text: str) -> dict[str, Any]:
                     "eslesme": m.group(0),
                 })
 
-        for m in apa_colon_re.finditer(line):
+        for m in apa_colon_re.finditer(line) if atif_bicimi == "apa7" else ():
             apa_hatalari.append({
                 "satir": idx,
                 "eslesme": m.group(0),
@@ -411,6 +452,7 @@ def analyze_text(
     source_name: str = "<stdin>",
     min_words: int | None = None,
     max_words: int | None = None,
+    atif_bicimi: str = "apa7",
 ) -> dict[str, Any]:
     parsed = parse_markdown(raw_text)
     paragraphs: list[ParagraphBlock] = parsed["prose_paragraphs"]
@@ -437,10 +479,15 @@ def analyze_text(
     paragraph_reports: list[dict[str, Any]] = []
     uzun_cumleler: list[dict[str, Any]] = []
     kisa_cumle_sayisi = 0
+    puanlanmayan: list[dict[str, Any]] = []
 
     for p in paragraphs:
-        p_sents = split_sentences(p.text)
-        p_words = tokenize_words(" ".join(p_sents)) if p_sents else tokenize_words(p.text)
+        p_text = strip_citations(p.text)
+        if not is_scorable_prose(p_text, p.is_list):
+            puanlanmayan.append({"satir": p.start_line, "metin": p.text[:80]})
+            continue
+        p_sents = split_sentences(p_text)
+        p_words = tokenize_words(" ".join(p_sents)) if p_sents else tokenize_words(p_text)
         p_stats = compute_atesman(p_words, p_sents)
 
         all_words.extend(p_words)
@@ -463,10 +510,10 @@ def analyze_text(
 
         uyari = None
         if p_stats["kelime_sayisi"] > 0:
-            if p_stats["atesman_puani"] < 40.0:
-                uyari = "40'ın altında (Çok Zor)"
-            elif p_stats["atesman_puani"] > 70.0:
-                uyari = "70'in üstünde (Çok Kolay)"
+            if p_stats["atesman_puani"] < ATESMAN_ALT:
+                uyari = f"{ATESMAN_ALT:.0f} puanın altında: cümleleri böl"
+            elif p_stats["atesman_puani"] > ATESMAN_UST:
+                uyari = f"{ATESMAN_UST:.0f} puanın üstünde: bilgi amaçlı, cümle uzatma"
 
         snippet = " ".join(p_words[:8]) + ("..." if len(p_words) > 8 else "")
         paragraph_reports.append({
@@ -488,7 +535,7 @@ def analyze_text(
         bolum_raporlari.append({"bolum": sec_title, **stats})
 
     aralik_disi_paragraflar = [pr for pr in paragraph_reports if pr["uyari"] is not None]
-    uslup = run_style_audit(raw_text)
+    uslup = run_style_audit(raw_text, atif_bicimi)
 
     return {
         "dosya": source_name,
@@ -505,13 +552,19 @@ def analyze_text(
             "uzun_cumle_gt16_orani_yuzde": uzun_oran,
             "kisa_cumle_lt6_sayisi": kisa_cumle_sayisi,
             "kisa_cumle_lt6_orani_yuzde": kisa_oran,
+            "cok_uzun_cumleler": [c for c in uzun_cumleler if c["kelime_sayisi"] > COK_UZUN_CUMLE],
             "en_uzun_cumleler": sorted(uzun_cumleler, key=lambda x: x["kelime_sayisi"], reverse=True)[:5],
         },
         "bolum_atesman": bolum_raporlari,
         "aralik_disi_paragraflar": aralik_disi_paragraflar,
         "tum_paragraflar": paragraph_reports,
+        "puanlanmayan_satirlar": puanlanmayan,
         "uslup_denetimi": uslup,
     }
+
+
+def aralikta(stats: dict[str, Any]) -> bool:
+    return stats["kelime_sayisi"] > 0 and ATESMAN_ALT <= stats["atesman_puani"] <= ATESMAN_UST
 
 
 def has_strict_violations(report: dict[str, Any]) -> bool:
@@ -521,12 +574,12 @@ def has_strict_violations(report: dict[str, Any]) -> bool:
 
     if ks["uyarilar"]:
         return True
-    if ga["kelime_sayisi"] > 0 and not (40.0 <= ga["atesman_puani"] <= 70.0):
+    if not aralikta(ga):
         return True
-    for b in report["bolum_atesman"]:
-        if b["kelime_sayisi"] > 0 and not (40.0 <= b["atesman_puani"] <= 70.0):
-            return True
-    if report["aralik_disi_paragraflar"]:
+    if any(not aralikta(b) for b in report["bolum_atesman"]):
+        return True
+    # Kolay okunan tek paragraf ihlal değildir; aksi kural cümle uzatmaya iterdi.
+    if any(pr["atesman_puani"] < ATESMAN_ALT for pr in report["aralik_disi_paragraflar"]):
         return True
     if (
         ud["mekanik_kalip_sayisi"] > 0
@@ -554,13 +607,18 @@ def format_text_report(report: dict[str, Any]) -> str:
     for u in ks["uyarilar"]:
         lines.append(f"  ! UYARI: {u}")
     lines.append("")
-    lines.append("[2] GENEL TÜRKÇE DÜZ YAZI ATEŞMAN (1997) SONUCU (Hedef: 40–70)")
+    lines.append(f"[2] GENEL TÜRKÇE DÜZ YAZI ATEŞMAN (1997) SONUCU (Hedef: {ATESMAN_ALT:.0f}–{ATESMAN_UST:.0f})")
     lines.append(f"  - Kelime / Cümle / Hece          : {ga['kelime_sayisi']} / {ga['cumle_sayisi']} / {ga['hece_sayisi']}")
     lines.append(f"  - Ort. hece / kelime             : {ga['ort_hece_kelime']}")
     lines.append(f"  - Ort. kelime / cümle            : {ga['ort_kelime_cumle']}")
     lines.append(f"  - Ateşman Puanı                  : {ga['atesman_puani']} -> {ga['atesman_duzeyi']}")
-    if ga["kelime_sayisi"] > 0 and not (40.0 <= ga["atesman_puani"] <= 70.0):
-        lines.append("  ! UYARI: Genel Ateşman puanı hedef 40–70 aralığının dışındadır!")
+    if ga["kelime_sayisi"] == 0:
+        lines.append("  ! UYARI: Ölçülecek düz yazı bulunamadı; bu rapor okunabilirlik onayı değildir.")
+    elif not aralikta(ga):
+        lines.append(f"  ! UYARI: Genel Ateşman puanı hedef {ATESMAN_ALT:.0f}–{ATESMAN_UST:.0f} aralığının dışındadır!")
+    if report["puanlanmayan_satirlar"]:
+        ornek = "; ".join(x["metin"][:30] for x in report["puanlanmayan_satirlar"][:4])
+        lines.append(f"  - Puana alınmayan kısa satır      : {len(report['puanlanmayan_satirlar'])} (kapak, etiket vb.: {ornek})")
     lines.append("")
     lines.append("[3] UÇ CÜMLE DAĞILIMI")
     lines.append(f"  - Uzun cümle (>16 kelime)        : {cd['uzun_cumle_gt16_sayisi']} (%{cd['uzun_cumle_gt16_orani_yuzde']})")
@@ -569,19 +627,21 @@ def format_text_report(report: dict[str, Any]) -> str:
         lines.append("  - En uzun cümleler:")
         for item in cd["en_uzun_cumleler"]:
             lines.append(f"    * Satır {item['satir']} ({item['kelime_sayisi']} kelime): {item['cumle']}")
+    if cd["cok_uzun_cumleler"]:
+        lines.append(f"  ! {COK_UZUN_CUMLE} kelimeyi aşan {len(cd['cok_uzun_cumleler'])} cümle var; anlamı koruyarak böl.")
     lines.append("")
     lines.append("[4] ANA BÖLÜM ATEŞMAN PUANLARI")
     for b in report["bolum_atesman"]:
-        flag = "" if (b["kelime_sayisi"] == 0 or 40.0 <= b["atesman_puani"] <= 70.0) else " [ARALIK DIŞI]"
+        flag = "" if aralikta(b) else " [ARALIK DIŞI]"
         lines.append(
             f"  - {b['bolum']}: {b['atesman_puani']} "
             f"(kelime={b['kelime_sayisi']}, cümle={b['cumle_sayisi']}, "
             f"ort_cümle={b['ort_kelime_cumle']}, ort_hece={b['ort_hece_kelime']}){flag}"
         )
     lines.append("")
-    lines.append(f"[5] 40–70 ARALIĞI DIŞINDAKİ PARAGRAFLAR ({len(report['aralik_disi_paragraflar'])} adet)")
+    lines.append(f"[5] {ATESMAN_ALT:.0f}–{ATESMAN_UST:.0f} ARALIĞI DIŞINDAKİ PARAGRAFLAR ({len(report['aralik_disi_paragraflar'])} adet)")
     if not report["aralik_disi_paragraflar"]:
-        lines.append("  - Yok (tüm paragraflar 40–70 bandında).")
+        lines.append(f"  - Yok (tüm paragraflar {ATESMAN_ALT:.0f}–{ATESMAN_UST:.0f} bandında).")
     else:
         for pr in report["aralik_disi_paragraflar"]:
             lines.append(
@@ -608,11 +668,17 @@ def format_text_report(report: dict[str, Any]) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Türkçe akademik Markdown metinleri için Ateşman (1997) 40–70 okunabilirlik, kelime sayımı ve APA 7 / üslup denetim aracı."
+        description="Türkçe akademik Markdown ve Word metinleri için Ateşman (1997) 30–60 okunabilirlik, kelime sayımı ve APA 7 / üslup denetim aracı."
     )
-    parser.add_argument("dosya", help="Analiz edilecek Markdown (.md) dosyası ('-' ile stdin)")
+    parser.add_argument("dosya", help="Analiz edilecek .md, .txt veya .docx dosyası ('-' ile stdin)")
     parser.add_argument("--min-words", type=int, default=None, help="Opsiyonel minimum kelime sınırı")
     parser.add_argument("--max-words", type=int, default=None, help="Opsiyonel maksimum kelime sınırı")
+    parser.add_argument(
+        "--atif-bicimi",
+        choices=("apa7", "auae"),
+        default="apa7",
+        help="auae: enstitünün '(Soyad, yıl: sayfa)' biçimini hata saymaz (varsayılan: apa7)",
+    )
     parser.add_argument("--strict", action="store_true", help="Kural/aralık ihlali varsa çıkış kodu 2 döndürür")
     parser.add_argument("--json", action="store_true", help="Çıktıyı JSON formatında yazdırır")
     parser.add_argument("--json-out", type=str, default=None, help="JSON raporunu ayrıca belirtilen dosyaya yazar")
@@ -621,19 +687,25 @@ def main(argv: list[str] | None = None) -> int:
     if args.dosya == "-":
         raw_text = sys.stdin.read()
         source_name = "<stdin>"
-    else:
-        path = Path(args.dosya)
-        if not path.is_file():
-            print(f"Hata: Dosya bulunamadı -> {path}", file=sys.stderr)
+        if not raw_text.strip():
+            print("Hata: Denetlenecek metin yok (standart girdi boş).", file=sys.stderr)
             return 1
-        raw_text = path.read_text(encoding="utf-8")
-        source_name = str(path)
+    else:
+        try:
+            raw_text, notlar = belge_oku(Path(args.dosya))
+        except BelgeOkumaHatasi as e:
+            print(f"Hata: {e}", file=sys.stderr)
+            return 1
+        for n in notlar:
+            print(f"Not: {n}", file=sys.stderr)
+        source_name = args.dosya
 
     report = analyze_text(
         raw_text,
         source_name=source_name,
         min_words=args.min_words,
         max_words=args.max_words,
+        atif_bicimi=args.atif_bicimi,
     )
 
     if args.json_out:

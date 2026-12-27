@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Türkçe ve İngilizce akademik Markdown metinleri için APA 7 atıf–kaynakça eşleşme ve Crossref doğrulama aracı.
+"""Türkçe ve İngilizce akademik Markdown ve Word (.docx) metinleri için APA 7 atıf–kaynakça eşleşme ve Crossref doğrulama aracı.
 
 Yalnızca Python 3 standart kütüphanesini kullanır; dış bağımlılık gerektirmez.
 
@@ -9,12 +9,13 @@ Denetimler:
    - Kaynakça / References bölümündeki künyeleri ayrıştırır
    - Metinde olup kaynakçada eksik olan eserleri, kaynakçada olup metinde kullanılmayan eserleri
      ve yinelenen künyeleri raporlar
-   - APA 7 dışı '(Soyad, yıl: sayfa)' atıf biçimini yakalar
+   - Yazarı çözülemeyen yıllı parantezleri sessizce atlamaz, elle bakılması için listeler
+   - APA 7 dışı '(Soyad, yıl: sayfa)' atıf biçimini yakalar (--atif-bicimi auae ile kapatılır)
 2. Çevrimiçi Crossref REST API doğrulaması (--offline ile kapatılabilir):
    - DOI bulunan künyeleri doğrudan Crossref /works/{doi} uç noktasından sorgular
    - DOI bulunmayan künyeler için başlık + yazar + yıl sorgusuyla aday kayıt arar
    - DOI çözümlenmeme/halüsinasyon, yıl/yazar/başlık uyuşmazlığı ve geri çekilme
-     (is-retracted-by / retraction) uyarılarını raporlar
+     (updated-by / is-retracted-by) uyarılarını raporlar
 """
 
 from __future__ import annotations
@@ -32,6 +33,8 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from belge_oku import BelgeOkumaHatasi, belge_oku
 
 USER_AGENT_BASE = "akademik-yazim-skill/2.0 (https://api.crossref.org; APA7-verifier)"
 
@@ -54,6 +57,12 @@ TURKISH_CASE_SUFFIX_RE = re.compile(
     r"ya|ye|na|ne|a|e|ı|i|u|ü|la|le|yla|yle|ca|ce|s|m)?$",
     re.IGNORECASE,
 )
+
+
+# "vd.", "et al." ve Türkçe karşılıkları; ek almış biçimler dâhil ("ve arkadaşlarının", "vd.'nin")
+ET_AL_PATTERN = r"(?:vd\.|et\s+al\.?|ve\s+(?:arkadaşları|diğerleri|ark\.|diğ\.))"
+ET_AL_SUFFIX = r"(?:['’]?[a-zçğıöşü]+)?"
+SECONDARY_RE = re.compile(r"(?:^|,\s*|\s)(?:aktaran|akt\.|as cited in)\s+", re.IGNORECASE)
 
 
 def turkce_lower(text: str) -> str:
@@ -194,10 +203,11 @@ YEAR_IN_REF_RE = re.compile(
 
 
 def extract_doi(text: str) -> str | None:
+    text = text.replace("\\_", "_")
     m = DOI_RE.search(text) or RAW_DOI_RE.search(text)
     if not m:
         return None
-    doi = m.group(1).rstrip(".,;:)")
+    doi = m.group(1).rstrip(".,;:)*")
     return doi
 
 
@@ -312,9 +322,10 @@ def parse_references(ref_lines: list[tuple[int, str]]) -> list[ReferenceEntry]:
             rest_for_title = ""
 
         title = extract_title_from_rest(rest_for_title)
-        doi = extract_doi(clean)
-        url_m = URL_RE.search(clean)
-        url = url_m.group(0).rstrip(".,;)") if url_m else None
+        # Ham metinden al: Markdown temizliği DOI ve URL içindeki alt çizgiyi (10.1007/..._12) siler
+        doi = extract_doi(raw)
+        url_m = URL_RE.search(raw)
+        url = url_m.group(0).rstrip(".,;)*") if url_m else None
 
         surnames, is_corp, law_num = parse_authors_from_ref(author_raw)
         surnames_norm = [normalize_ascii(s) for s in surnames if normalize_ascii(s)]
@@ -383,12 +394,12 @@ def parse_author_tokens(author_str: str) -> tuple[list[str], bool]:
         flags=re.IGNORECASE,
     ).strip()
 
-    has_et_al = bool(re.search(r"\b(?:vd\.|et\s+al\.?)", s, re.IGNORECASE))
-    s_no_etal = re.sub(r"\b(?:vd\.|et\s+al\.?)(?:['’][a-zçğıöşü]+)?", "", s, flags=re.IGNORECASE).strip()
+    has_et_al = bool(re.search(rf"\b{ET_AL_PATTERN}", s, re.IGNORECASE))
+    s_no_etal = re.sub(rf"\b{ET_AL_PATTERN}{ET_AL_SUFFIX}", "", s, flags=re.IGNORECASE).strip()
     s_no_etal = s_no_etal.rstrip(",. ")
 
-    # İki yazarlı ifadeleri ayır (" ve ", " & ", " and ")
-    parts = re.split(r"\s+(?:ve|and|&)\s+|,\s*&\s*", s_no_etal, flags=re.IGNORECASE)
+    # Çok yazarlı ifadeleri ayır (" ve ", " & ", " and ", ", ")
+    parts = re.split(r",?\s+(?:ve|and|&)\s+|\s*,\s*", s_no_etal, flags=re.IGNORECASE)
     cleaned_parts: list[str] = []
     for p in parts:
         p = strip_turkish_suffix(p.strip(" ,."))
@@ -402,10 +413,12 @@ def extract_citations(
     body_lines: list[tuple[int, str]],
     references: list[ReferenceEntry],
     acronym_map: dict[str, str],
-) -> tuple[list[CitationOccurrence], list[dict[str, Any]]]:
+    atif_bicimi: str = "apa7",
+) -> tuple[list[CitationOccurrence], list[dict[str, Any]], list[dict[str, Any]]]:
     """Metin gövdesinden parantez içi ve anlatısal APA 7 atıflarını çıkarır."""
     citations: list[CitationOccurrence] = []
     apa_format_errors: list[dict[str, Any]] = []
+    cozulemeyen: list[dict[str, Any]] = []
 
     apa_colon_re = re.compile(r"\([^)]*\b(?:19|20)\d{2}[a-z]?\s*:\s*\d+[^)]*\)")
     paren_re = re.compile(r"\(([^()]+)\)")
@@ -431,7 +444,7 @@ def extract_citations(
             continue
 
         # APA 7 dışı (Soyad, yıl: sayfa) biçim hatası taraması
-        for m in apa_colon_re.finditer(clean):
+        for m in apa_colon_re.finditer(clean) if atif_bicimi == "apa7" else ():
             apa_format_errors.append({
                 "satir": line_no,
                 "eslesme": m.group(0),
@@ -451,7 +464,7 @@ def extract_citations(
 
             # Durum 1: Anlatısal atıf: yalnızca yıl (ve varsa sayfa konumu) -> "(2016)" veya "(2016, s. 12)"
             narr_m = re.fullmatch(
-                r"((?:19|20)\d{2}[a-z]?|t\.y\.|n\.d\.)(?:\s*,\s*(?:s\.|ss\.|p\.|pp\.|m\.|par\.|böl\.)\s*[^;)]+)?",
+                r"((?:19|20)\d{2}[a-z]?|t\.y\.|n\.d\.)(?:\s*,\s*(?:s\.|ss\.|p\.|pp\.|m\.|par\.|böl\.)\s*[^;)]+|\s*:\s*\d[^;)]*)?",
                 inner,
             )
             if narr_m:
@@ -476,6 +489,8 @@ def extract_citations(
                             has_et_al=has_et_al,
                         )
                     )
+                else:
+                    cozulemeyen.append({"satir": line_no, "metin": f"{clause[-60:]} ({inner})"})
                 continue
 
             # Durum 2: Parantez içi atıf(lar), noktalı virgülle ayrılmış olabilir
@@ -487,8 +502,12 @@ def extract_citations(
                     seg,
                 )
                 if not seg_m:
+                    # Virgülden sonra yıl geliyorsa atıfa benziyor demektir; sessizce atlama
+                    if re.search(r",\s*(?:19|20)\d{2}[a-z]?\b", seg):
+                        cozulemeyen.append({"satir": line_no, "metin": f"({seg})"})
                     continue
-                author_part = seg_m.group(1).strip()
+                # "Ateşman, 1997, aktaran Kaya, 2020": kaynakçada aranacak eser Kaya'dır
+                author_part = SECONDARY_RE.split(seg_m.group(1))[-1].strip()
                 # Köşeli parantez kısaltma tanımını temizle: "International Organization for Standardization [ISO]"
                 author_part_clean = re.sub(r"\s*\[[^\]]+\]\s*", " ", author_part).strip()
                 years_part = seg_m.group(2)
@@ -520,7 +539,7 @@ def extract_citations(
                         )
                     )
 
-    return citations, apa_format_errors
+    return citations, apa_format_errors, cozulemeyen
 
 
 def extract_narrative_author(
@@ -539,7 +558,7 @@ def extract_narrative_author(
 
     # 2. Kanun adı: "... 5846 sayılı Fikir ve Sanat Eserleri Kanunu'nun"
     m_law = re.search(
-        r"(\d{3,5}\s+sayılı\s+[A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşü\s]+?Kanunu(?:['’][a-zçğıöşü]+)?)\s*$",
+        r"(\d{3,5}\s+sayılı\s+(?:[A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşü\s]+?)?Kanunu?(?:['’]?[a-zçğıöşü]+)?)\s*$",
         clause,
     )
     if m_law:
@@ -554,15 +573,16 @@ def extract_narrative_author(
 
     # 4. "... Soyad vd." veya "... Soyad et al."
     m_etal = re.search(
-        r"([A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşüÆæØøÁáÉéÍíÓóÚú\-]+(?:\s+[A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşüÆæ\-]+)?\s+(?:vd\.|et\s+al\.?)(?:['’][a-zçğıöşü]+)?)\s*$",
+        r"([A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşüÆæØøÁáÉéÍíÓóÚú\-]+(?:\s+[A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşüÆæ\-]+)?\s+"
+        + ET_AL_PATTERN + ET_AL_SUFFIX + r")\s*$",
         clause,
     )
     if m_etal:
         return m_etal.group(1).strip()
 
-    # 5. İki yazarlı: "... Soyad1 ve Soyad2" / "... Soyad1 & Soyad2" / "... Soyad1 and Soyad2"
+    # 5. İki veya daha çok yazarlı: "... Soyad1, Soyad2 ve Soyad3" / "... Soyad1 ve Soyad2" / "... Soyad1 & Soyad2" / "... Soyad1 and Soyad2"
     m_two = re.search(
-        r"([A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşüÆæØøÁáÉéÍíÓóÚú\-]+\s+(?:ve|and|&)\s+[A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşüÆæØøÁáÉéÍíÓóÚú\-]+(?:['’][a-zçğıöşü]+)?)\s*$",
+        r"((?:[A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşüÆæØøÁáÉéÍíÓóÚú\-]+,\s+)*[A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşüÆæØøÁáÉéÍíÓóÚú\-]+\s+(?:ve|and|&)\s+[A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşüÆæØøÁáÉéÍíÓóÚú\-]+(?:['’][a-zçğıöşü]+)?)\s*$",
         clause,
     )
     if m_two:
@@ -578,15 +598,17 @@ def extract_narrative_author(
         # Eğer son kelime tek başına bir yazar soyadıysa ve önceki kelimeler cümle başı kelimesiyse ayır
         words = cand.split()
         last_word_norm = normalize_ascii(strip_turkish_suffix(words[-1]))
-        first_word_norm = normalize_ascii(words[0])
         generic_starters = {
             "ardindan", "ayrica", "bununla", "ornek", "ornegin", "ozellikle",
-            "sonuc", "ancak", "fakat", "oysa", "buna", "turkiye", "turkiyede",
+            "sonuc", "ancak", "fakat", "oysa", "buna",
             "yontemsel", "kuramsal", "nicel", "nitel", "genel", "ilk", "ikinci",
             "daha", "bu", "su", "o", "ise", "gibi", "icin",
+            "sonra", "sonrasinda", "nitekim", "boylece", "dolayisiyla", "benzer", "once", "oncelikle",
         }
-        if first_word_norm in generic_starters and len(words) >= 2:
-            return words[-1]
+        # Yalnızca baştaki geçiş sözcüklerini at; kurum adının tamamını koru
+        while len(words) >= 2 and normalize_ascii(words[0]) in generic_starters:
+            words = words[1:]
+        cand = " ".join(words)
         # Tekil soyad referansı varsa sadece o soyadı döndür (ör. "Ardından Çetinkaya" -> "Çetinkaya")
         for r in references:
             if not r.is_corporate_or_legal and r.surnames_norm and r.surnames_norm[0] == last_word_norm:
@@ -613,6 +635,35 @@ def extract_narrative_author(
         return word
 
     return None
+
+
+def trim_leading_words(
+    cit: CitationOccurrence,
+    references: list[ReferenceEntry],
+    acronym_map: dict[str, str],
+) -> bool:
+    """'Sonra TDK (2020)' gibi atıflarda cümle başı sözcüklerini yazar adından ayırır.
+
+    Yalnızca kalan ad bir künyeyle birebir örtüşürse düzeltir; 'X Kurumu' ile 'Y Kurumu'nu karıştırmaz.
+    """
+    words = cit.author_raw.split()
+    for i in range(1, len(words)):
+        rest = " ".join(words[i:])
+        norm = normalize_ascii(strip_turkish_suffix(rest))
+        for ref in references:
+            if ref.year != cit.year:
+                continue
+            if ref.is_corporate_or_legal:
+                names = {ref.corporate_norm} | ref.acronyms_norm
+                names |= {a for a, full in acronym_map.items() if full == ref.corporate_norm}
+            else:
+                names = set(ref.surnames_norm[:1])
+            if norm and norm in names:
+                cit.raw = cit.raw.replace(cit.author_raw, rest, 1)
+                cit.author_raw, cit.author_norm = rest, norm
+                cit.explicit_surnames_norm = [norm]
+                return True
+    return False
 
 
 def citation_matches_reference(
@@ -746,7 +797,16 @@ def crossref_get_json(url: str, user_agent: str, timeout: float) -> tuple[int, d
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        try:
+            resp = urllib.request.urlopen(req, timeout=timeout)
+        except urllib.error.HTTPError as e:
+            if e.code != 429:
+                raise
+            # Hız sınırı: bir kez bekleyip yeniden dene
+            bekle = e.headers.get("Retry-After", "")
+            time.sleep(min(int(bekle) if bekle.isdigit() else 3, 10))
+            resp = urllib.request.urlopen(req, timeout=timeout)
+        with resp:
             body = resp.read().decode("utf-8", errors="replace")
             return resp.status, json.loads(body), None
     except urllib.error.HTTPError as e:
@@ -791,6 +851,17 @@ def check_crossref_retraction(msg: dict[str, Any]) -> list[str]:
                 ids = [str(it.get("id", "")) for it in items if isinstance(it, dict)]
                 reasons.append(f"relation.{rel_key}: {', '.join(ids) or 'var'}")
 
+    # Geri çekilen makalenin kendi kaydı: bildirimi "updated-by" alanı gösterir
+    bildirimler = {
+        (str(u.get("type", "")).lower(), str(u.get("DOI", "")))
+        for u in msg.get("updated-by") or []
+        if isinstance(u, dict)
+    }
+    for utype, notice in sorted(bildirimler):
+        if any(k in utype for k in ("retract", "withdraw", "removal")):
+            reasons.append(f"updated-by ({utype}; bildirim: {notice or 'DOI yok'})")
+
+    # "update-to" ise kaydın kendisinin bir geri çekme bildirimi olduğunu gösterir
     update_to = msg.get("update-to")
     if isinstance(update_to, list):
         for upd in update_to:
@@ -798,7 +869,7 @@ def check_crossref_retraction(msg: dict[str, Any]) -> list[str]:
                 utype = str(upd.get("type", "")).lower()
                 ulabel = str(upd.get("label", "")).lower()
                 if "retract" in utype or "withdraw" in utype or "retract" in ulabel:
-                    reasons.append(f"update-to ({upd.get('type', 'retraction')})")
+                    reasons.append(f"kayıt, {upd.get('DOI', '?')} için yayımlanmış geri çekme bildirimidir")
 
     titles = msg.get("title") or []
     for t in titles:
@@ -806,6 +877,16 @@ def check_crossref_retraction(msg: dict[str, Any]) -> list[str]:
             reasons.append(f"başlıkta geri çekilme ibaresi: {t[:80]}")
 
     return reasons
+
+
+def crossref_corrections(msg: dict[str, Any]) -> list[str]:
+    """Düzeltme ve endişe bildirimi gibi, geri çekme dışındaki güncellemeleri listeler."""
+    return sorted({
+        f"{u.get('type', 'güncelleme')}: https://doi.org/{u.get('DOI', '?')}"
+        for u in msg.get("updated-by") or []
+        if isinstance(u, dict)
+        and not any(k in str(u.get("type", "")).lower() for k in ("retract", "withdraw", "removal"))
+    })
 
 
 def clean_crossref_text(text: str) -> str:
@@ -958,6 +1039,9 @@ def verify_reference_crossref(
         if retractions:
             result["kritik_sorunlar"].append(f"GERİ ÇEKİLMİŞ YAYIN tespit edildi: {'; '.join(retractions)}")
 
+        for duzeltme in crossref_corrections(msg):
+            result["uyarilar"].append(f"Yayın için düzeltme/bildirim var, alıntılanan bulguyu kontrol et ({duzeltme})")
+
         year_mismatch = False
         if ref.year_base.isdigit() and cr_years:
             y_int = int(ref.year_base)
@@ -1040,7 +1124,18 @@ def verify_reference_crossref(
 
     if best_item and best_sim >= 0.72 and best_author_ok:
         cr_years = sorted(extract_crossref_years(best_item))
-        cr_title = (best_item.get("title") or [""])[0]
+        cr_title = clean_crossref_text((best_item.get("title") or [""])[0])
+        if (
+            ref.year_base.isdigit()
+            and cr_years
+            and min(abs(int(ref.year_base) - cy) for cy in cr_years) > 1
+        ):
+            result["durum"] = "crossref_kaydi_yok"
+            result["uyarilar"].append(
+                f"Benzer başlıklı ama yılı farklı bir kayıt bulundu, aynı eser sayılmadı ve DOI önerilmedi: "
+                f"'{cr_title}' (künye={ref.year_base}, Crossref={cr_years}). Elle doğrula."
+            )
+            return result
         _, cr_authors = authors_match_crossref(ref, best_item)
         retractions = check_crossref_retraction(best_item)
 
@@ -1055,22 +1150,14 @@ def verify_reference_crossref(
         if retractions:
             result["kritik_sorunlar"].append(f"GERİ ÇEKİLMİŞ YAYIN tespit edildi: {'; '.join(retractions)}")
 
-        if ref.year_base.isdigit() and cr_years:
-            y_int = int(ref.year_base)
-            if y_int not in cr_years:
-                min_diff = min(abs(y_int - cy) for cy in cr_years)
-                if min_diff > 1:
-                    result["uyarilar"].append(
-                        f"Aday Crossref kaydında yıl farkı var (farklı baskı olabilir): künye={y_int}, Crossref={cr_years}"
-                    )
-
         if result["kritik_sorunlar"]:
             result["durum"] = "uyusmazlik_veya_hata"
         else:
             result["durum"] = "doi_olmadan_eslesti"
             if best_item.get("DOI"):
                 result["uyarilar"].append(
-                    f"Künyede DOI belirtilmemiş; Crossref eşleşen DOI önerisi: https://doi.org/{best_item.get('DOI')}"
+                    f"Künyede DOI yok. Aday DOI (eklemeden önce yayıncı sayfasından doğrula): "
+                    f"https://doi.org/{best_item.get('DOI')} — '{cr_title}', {best_item.get('publisher', 'yayıncı bilinmiyor')}"
                 )
         return result
 
@@ -1092,11 +1179,12 @@ def analyze_document(
     timeout: float = 10.0,
     delay: float = 0.15,
     mailto: str | None = None,
+    atif_bicimi: str = "apa7",
 ) -> dict[str, Any]:
     body_lines, ref_lines, ref_heading_line = split_body_and_references(raw_text)
     references = parse_references(ref_lines)
     acronym_map = extract_acronyms_from_body(body_lines)
-    citations, apa_errors = extract_citations(body_lines, references, acronym_map)
+    citations, apa_errors, cozulemeyen = extract_citations(body_lines, references, acronym_map, atif_bicimi)
     duplicates = detect_duplicate_references(references)
 
     # Bire bir eşleştirme
@@ -1107,6 +1195,10 @@ def analyze_document(
         matched_indices = [
             r.index for r in references if citation_matches_reference(cit, r, acronym_map)
         ]
+        if not matched_indices and cit.kind == "narrative" and trim_leading_words(cit, references, acronym_map):
+            matched_indices = [
+                r.index for r in references if citation_matches_reference(cit, r, acronym_map)
+            ]
         if matched_indices:
             for idx in matched_indices:
                 ref_citation_counts[idx].append(cit.line)
@@ -1208,6 +1300,7 @@ def analyze_document(
         "kaynakcada_var_metinde_yok": unused_references,
         "yinelenen_kunyeler": duplicates,
         "apa_hatali_atiflar": apa_errors,
+        "cozulemeyen_atiflar": cozulemeyen,
         "eslesen_kaynaklar": matched_references,
         "crossref_ozet": cr_summary,
         "crossref_sonuclari": crossref_results,
@@ -1257,6 +1350,12 @@ def format_text_report(report: dict[str, Any]) -> str:
         for err in report["apa_hatali_atiflar"]:
             lines.append(f"  - Satır {err['satir']}: {err['eslesme']} -> {err['aciklama']}")
 
+    if report["cozulemeyen_atiflar"]:
+        lines.append("")
+        lines.append("[!] YAZARI ÇÖZÜLEMEYEN YILLI PARANTEZLER (atıf olabilir, elle kontrol et)")
+        for item in report["cozulemeyen_atiflar"]:
+            lines.append(f"  - Satır {item['satir']}: {item['metin']}")
+
     lines.append("")
     lines.append(f"[6] CROSSREF REST API DOĞRULAMASI ({cr_oz['mod']})")
     if cr_oz["mod"] == "cevrimdisi":
@@ -1282,6 +1381,11 @@ def format_text_report(report: dict[str, Any]) -> str:
         lines.append(f"[SONUÇ] {len(report['kritik_ihlaller'])} KRİTİK İHLAL TESPİT EDİLDİ:")
         for ih in report["kritik_ihlaller"]:
             lines.append(f"  ! {ih}")
+    elif cr_oz["ag_hatasi"]:
+        lines.append(
+            f"[SONUÇ] Kritik ihlal görülmedi, ancak {cr_oz['ag_hatasi']} künye ağ hatası nedeniyle "
+            "DOĞRULANAMADI; bağlantı düzelince yeniden çalıştır."
+        )
     else:
         lines.append("[SONUÇ] TÜM KRİTİK DENETİMLER BAŞARILI (İhlal yok).")
 
@@ -1292,7 +1396,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="APA 7 metin içi atıf–kaynakça eşleşme ve Crossref REST API doğrulama aracı."
     )
-    parser.add_argument("dosya", help="Denetlenecek Markdown (.md) dosyası")
+    parser.add_argument("dosya", help="Denetlenecek .md, .txt veya .docx dosyası")
+    parser.add_argument(
+        "--atif-bicimi",
+        choices=("apa7", "auae"),
+        default="apa7",
+        help="auae: enstitünün '(Soyad, yıl: sayfa)' biçimini hata saymaz (varsayılan: apa7)",
+    )
     parser.add_argument(
         "--offline",
         action="store_true",
@@ -1335,11 +1445,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     path = Path(args.dosya)
-    if not path.is_file():
-        print(f"Hata: Dosya bulunamadı -> {path}", file=sys.stderr)
+    try:
+        raw_text, notlar = belge_oku(path)
+    except BelgeOkumaHatasi as e:
+        print(f"Hata: {e}", file=sys.stderr)
         return 1
-
-    raw_text = path.read_text(encoding="utf-8")
+    for n in notlar:
+        print(f"Not: {n}", file=sys.stderr)
     report = analyze_document(
         raw_text,
         source_name=str(path),
@@ -1347,6 +1459,7 @@ def main(argv: list[str] | None = None) -> int:
         timeout=args.timeout,
         delay=args.delay,
         mailto=args.mailto,
+        atif_bicimi=args.atif_bicimi,
     )
 
     if args.json_out:

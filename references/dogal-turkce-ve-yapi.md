@@ -4,12 +4,13 @@ Bu referans dosyası; Türkçe akademik metinlerde okunabilirlik kalibrasyonunu,
 
 ---
 
-## 1. Doğal, Somut ve Tutarlı Türkçe ile Ateşman (1997) 40–70 Kuralı
+## 1. Doğal, Somut ve Tutarlı Türkçe ile Ateşman (1997) 30–60 Kuralı
 
 - **Ses ve düzey dengesi:** Metnin amacına, hedef kitlesine ve türüne uygun bir akademik ses kur. Yüksek lisans düzeyini ağdalı sözcüklerle, gereksiz edilgenlikle veya yapay uzunlukla eşitleme. Yazarın yerleşik ve tutarlı anlatım tercihlerini, gerekli teknik ve hukuki ayrımları koru.
-- **Zorunlu Ateşman (1997) 40–70 okunabilirlik aralığı:**
+- **Zorunlu Ateşman (1997) 30–60 okunabilirlik aralığı:** Amaç, uzun, iç içe ve devrik cümleleri önlemek ve kolay anlaşılır metin kurmaktır; puan bu amacın aracıdır.
   - Formül: $\text{Ateşman Puanı} = 198{,}825 - 40{,}175 \times (\text{hece}/\text{kelime}) - 2{,}610 \times (\text{kelime}/\text{cümle})$.
-  - Türkçe düz yazı metinlerini **40 ile 70 puan** aralığında tut: **40 puanın altında** aşırı yoğun ve takibi güç bürokratik/ağır akademik cümleler kurma; **70 puanın üzerinde** aşırı basit, yapay ve kopuk kısa cümle dizilerine düşme.
+  - Türkçe düz yazı metinlerini **30 ile 60 puan** aralığında tut: **30 puanın altında** aşırı yoğun ve takibi güç bürokratik/ağır akademik cümleler kurma; **60 puanın üzerinde** aşırı basit, yapay ve kopuk kısa cümle dizilerine düşme.
+  - **Cümle kuruluşu:** Kurallı cümle kur, yüklemi sona koy; devrik cümle kurma. Bir cümlede tek ana yargı ver ve 25 kelimeyi aşan cümleyi böl. Formül devrikliği ölçmez, bunu okuyarak denetle. 60 puanı aşan tek bir paragraf sorun değildir; puanı düşürmek için cümle uzatma.
   - **Pratik kalibrasyon ipucu:** Türkçe akademik metinlerde kelime başına ortalama hece sayısı çoğunlukla `2,80–3,00` bandındadır. Bu hece yoğunluğunda cümle uzunluğunu sabit bir sayı kotasına zorlamadan ortalama **10–14 kelime** civarında tutmak ve eylemsi (*-mesi, -dığının, -ılması*) zincirlerini bağımsız cümlelere bölmek metni doğal biçimde **48–60** ("orta güçlükte") bandına yerleştirir.
 - **Doğrudan sözdizimi:** Sade, doğrudan ve anlamı kesin cümleler kur. Gereksiz isimleştirmeleri ve dolambaçlı ifadeleri çöz; özneyi, eylemi, işlevi veya kapsamı kaydıran otomatik sözcük dönüşümleri yapma. Cümle uzunluğunu düşüncenin gereğine göre ayarla; sabit kelime sınırı veya yapay ritim çeşitliliği dayatma. Etken/edilgen çatı, zaman ve kişi eklerini metin türünün gereğine göre seç.
 - **Somutluk ve boş sıfat denetimi:** Konuya özgü tarih, yöntem, bulgu, ilişki ve koşulları koru; bunların yerini her konuya uyarlanabilecek genel övgü veya dolgu ifadelerle doldurma. Kişi ve kurum ilişkilerini bilinen görev, yer ve tarihle somutlaştır. *"Kritik"*, *"çok boyutlu"*, *"önemli rol"*, *"zengin bir doku"* gibi sıfat ve kalıpların somut bilgi taşıyıp taşımadığını denetle; bilgi taşımıyorsa çıkar veya somutlaştır (ancak bu örnekleri bağlamdan kopuk mekanik yasaklı kelime listesine dönüştürme).

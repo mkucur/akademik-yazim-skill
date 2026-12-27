@@ -8,7 +8,7 @@ description: >-
   APA 7 verification, Akdeniz University (AUAE) or institutional thesis
   formatting, quantitative/qualitative/mixed methodology or reproducible data
   analysis review, or drafting and editing natural Turkish academic prose
-  calibrated to the Ateşman (1997) 40–70 readability range.
+  calibrated to the Ateşman (1997) 30–60 readability range.
 ---
 
 # Akademik Araştırma, Yazım ve Tez Değerlendirme Becerisi (v2)
@@ -78,11 +78,13 @@ varsayımı açıkla. Bağlam penceresini korumak için yalnızca görevle ilgil
 
 1. **Kapsam ve modül yükleme:** Görev türünü tabloyla eşleştirip yalnızca ilgili `./references/` ve `./resources/` dosyalarını oku.
 2. **Kanıt, gizlilik ve mevzuat kontrolü:** Kaynak araştırması veya hukuki iddia varsa [kaynak-dogrulama-ve-apa7.md](./references/kaynak-dogrulama-ve-apa7.md) ile [arastirma-tasarimi-ve-analiz.md](./references/arastirma-tasarimi-ve-analiz.md) içindeki erişim, kimliksiz sorgu ve yürürlük doğrulama kurallarını işlet.
-3. **Taslak üretimi veya düzenleme:** Türkçe akademik metinlerde cümleleri gereksiz isimleştirmelerden ve mekanik kalıplardan arındırarak Ateşman (1997) **40–70 puan** aralığında kur ([dogal-turkce-ve-yapi.md](./references/dogal-turkce-ve-yapi.md)).
+3. **Taslak üretimi veya düzenleme:** Türkçe akademik metinlerde cümleleri gereksiz isimleştirmelerden ve mekanik kalıplardan arındırarak Ateşman (1997) **30–60 puan** aralığında, kısa ve kurallı cümlelerle kur ([dogal-turkce-ve-yapi.md](./references/dogal-turkce-ve-yapi.md)).
 4. **Okunabilirlik, kelime ve üslup denetimi ([atesman_denetle.py](./scripts/atesman_denetle.py)):**
    ```bash
    python3 <skill_dizini>/scripts/atesman_denetle.py <hedef_dosya.md> --strict
    ```
+   İki betik de `.md`, `.txt` ve `.docx` dosyasını doğrudan okur. Enstitünün `(Soyad, yıl: sayfa)`
+   biçimi zorunluysa iki betiğe de `--atif-bicimi auae` ekle.
    *(Kelime hedefi varsa `--min-words <alt> --max-words <üst>` ve JSON çıktısı için `--json` ekle.)*
 5. **APA 7 atıf–kaynakça eşleşme ve Crossref/DOI doğrulaması ([kaynakca_dogrula.py](./scripts/kaynakca_dogrula.py)):**
    ```bash
@@ -91,10 +93,11 @@ varsayımı açıkla. Bağlam penceresini korumak için yalnızca görevle ilgil
    - Ağ erişimi olmayan ortamlarda yalnızca bire bir metin içi–Kaynakça eşleşmesi, yinelenen künye ve biçim kontrolü için `--offline --strict` kullan.
    - Çevrimiçi Crossref sorgularında nazik havuz (*polite pool*) ve hız ayarı için opsiyonel `--mailto <eposta>`, `--timeout <sn>`, `--delay <sn>` ve otomasyon çıktısı için `--json` bayraklarını kullan.
 
-6. **Kalibrasyon döngüsü:** Betikler 40–70 aralığı dışı paragraf, eksik/kullanılmayan kaynak,
+6. **Kalibrasyon döngüsü:** Betikler 30 puanın altında paragraf, 25 kelimeyi aşan cümle, eksik/kullanılmayan kaynak,
    çözümlenmeyen DOI, yazar/yıl/başlık uyuşmazlığı, geri çekilmiş yayın (*retraction*),
    `(Soyad, yıl: sayfa)` hatası, mekanik kalıp, tırnak tutarsızlığı veya yer tutucu
-   bildirirse ilgili satırları düzeltip yeniden çalıştır. Üslup düzenlemesi sonrasında
+   bildirirse ilgili satırları düzeltip yeniden çalıştır. Puanı tutturmak için cümle uzatma;
+   "çözülemeyen atıf" ve "aday DOI" satırlarını elle doğrula. Üslup düzenlemesi sonrasında
    atıf bağının ve kesinlik düzeyinin bozulmadığını yeniden kontrol et.
 
 ---
