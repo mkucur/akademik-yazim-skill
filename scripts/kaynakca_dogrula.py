@@ -10,7 +10,7 @@ Denetimler:
    - Metinde olup kaynakçada eksik olan eserleri, kaynakçada olup metinde kullanılmayan eserleri
      ve yinelenen künyeleri raporlar
    - Yazarı çözülemeyen yıllı parantezleri sessizce atlamaz, elle bakılması için listeler
-   - APA 7 dışı '(Soyad, yıl: sayfa)' atıf biçimini yakalar (--atif-bicimi auae ile kapatılır)
+   - APA 7 dışı '(Soyad, yıl: sayfa)' atıf biçimini yakalar (--atif-bicimi iki-nokta ile kapatılır)
 2. Çevrimiçi Crossref REST API doğrulaması (--offline ile kapatılabilir):
    - DOI bulunan künyeleri doğrudan Crossref /works/{doi} uç noktasından sorgular
    - DOI bulunmayan künyeler için başlık + yazar + yıl sorgusuyla aday kayıt arar
@@ -1399,9 +1399,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("dosya", help="Denetlenecek .md, .txt veya .docx dosyası")
     parser.add_argument(
         "--atif-bicimi",
-        choices=("apa7", "auae"),
+        choices=("apa7", "iki-nokta"),
         default="apa7",
-        help="auae: enstitünün '(Soyad, yıl: sayfa)' biçimini hata saymaz (varsayılan: apa7)",
+        help="iki-nokta: kurumun istediği '(Soyad, yıl: sayfa)' biçimini hata saymaz (varsayılan: apa7)",
     )
     parser.add_argument(
         "--offline",

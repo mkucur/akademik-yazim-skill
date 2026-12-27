@@ -15,7 +15,7 @@ Yalnızca Python 3 standart kütüphanesini kullanır; dış bağımlılık gere
      kapak satırları, tablo/şekil etiketleri, tablolar ve blok alıntılar hariç)
    - Genel puan, ana bölüm (##) puanları, 30–60 aralığı dışındaki paragraflar ve çok uzun cümleler raporlanır
 3. Akademik biçim ve üslup tarayıcısı:
-   - APA 7 dışı '(Soyad, yıl: sayfa)' atıf biçimi tespiti (--atif-bicimi auae ile kapatılır)
+   - APA 7 dışı '(Soyad, yıl: sayfa)' atıf biçimi tespiti (--atif-bicimi iki-nokta ile kapatılır)
    - Mekanik tekrar kalıpları ve belirsiz kaynak kalıpları (yalnızca uyarı, --strict bunlarda durmaz)
    - Doldurulmamış yer tutucu (TODO/TBD/[eklenecek] vb.) tespiti
    - Tırnak / kesme işareti biçim tutarlılığı (düz vs. kıvrık karışımı) ve emoji kontrolü
@@ -679,9 +679,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-words", type=int, default=None, help="Opsiyonel maksimum kelime sınırı")
     parser.add_argument(
         "--atif-bicimi",
-        choices=("apa7", "auae"),
+        choices=("apa7", "iki-nokta"),
         default="apa7",
-        help="auae: enstitünün '(Soyad, yıl: sayfa)' biçimini hata saymaz (varsayılan: apa7)",
+        help="iki-nokta: kurumun istediği '(Soyad, yıl: sayfa)' biçimini hata saymaz (varsayılan: apa7)",
     )
     parser.add_argument("--strict", action="store_true", help="Kural/aralık ihlali varsa çıkış kodu 2 döndürür")
     parser.add_argument("--json", action="store_true", help="Çıktıyı JSON formatında yazdırır")

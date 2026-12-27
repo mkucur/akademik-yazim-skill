@@ -41,7 +41,7 @@ akademik-yazim/
 │   └── tez-hafizasi-ve-dergi-sureci.md             # 80–150 s. tez hafıza yönetimi, IMRaD, cover letter ve hakeme yanıt
 ├── resources/
 │   ├── tez_ve_hakem_sablonlari.md                  # Kavram sözlüğü, soru-bulgu matrisi ve hakeme yanıt şablonları
-│   └── akdeniz_auae_tez_bicim_rehberi.md           # Akdeniz Üniv. AUAE doğrulanmış tez biçim ve Turnitin rehberi
+│   └── kurum_kilavuzu_sablonu.md                   # Üniversite, enstitü veya dergi kuralları için boş şablon
 └── scripts/
     ├── belge_oku.py                                # Ortak okuyucu: .md, .txt ve .docx (iki betik de kullanır)
     ├── atesman_denetle.py                          # Kelime sayımı, Ateşman (1997) 30–60 ve Türkçe üslup/biçim denetçisi
@@ -57,7 +57,7 @@ akademik-yazim/
 | `references/ornekler.md` | Örnekler | Kuralların önce/sonra paragraflarla uygulanışı. Çalışma klasörünüze `uslup_ornekleri.md` koyarsanız ajan sizin üslubunuzu ondan alır. |
 | `references/tez-hafizasi-ve-dergi-sureci.md` | Referans Kılavuz | Çok bölümlü tezlerde terim/soru/kaynak tutarlılığı ile hakemli dergi başvurularında IMRaD, sunuş mektubu ve hakem revizyonu yönetimi. |
 | `resources/tez_ve_hakem_sablonlari.md` | Hazır Şablonlar | Projeye kopyalanabilir *Canlı Kavram Sözlüğü*, *Soru–Yöntem–Bulgu İzleme Matrisi*, *Ana Kaynak Havuzu*, *Cover Letter* ve *Hakeme Yanıt Tablosu*. |
-| `resources/akdeniz_auae_tez_bicim_rehberi.md` | Kurumsal Rehber | Akdeniz Üniversitesi Akdeniz Uygarlıkları Araştırma Enstitüsü (AUAE) tez biçim, sayfa düzeni, atıf farkı ve Turnitin kuralları (diğer enstitüler için uyarlama örneği). |
+| `resources/kurum_kilavuzu_sablonu.md` | Boş Şablon | Kendi üniversitenizin veya derginizin biçim, atıf, benzerlik ve etik kurallarını yazacağınız şablon. |
 | `scripts/belge_oku.py` | Yardımcı Modül | Word (`.docx`) ve Markdown dosyalarını iki betik için okur; doğrudan çalıştırılmaz. |
 | `scripts/atesman_denetle.py` | Doğrulama Aracı | Türkçe Markdown metinlerinde çoklu kelime sayımı, genel/bölüm/paragraf Ateşman puanı ve mekanik kalıp / biçim taraması. |
 | `scripts/kaynakca_dogrula.py` | Doğrulama Aracı | Metin içi atıf ↔ `Kaynakça` bire bir mutabakatı ve Crossref REST API üzerinden canlı DOI, künye ve geri çekilme kontrolü. |
@@ -142,7 +142,7 @@ skillshare install mkucur/akademik-yazim-skill -g && skillshare sync -g
 
 ## 4. Doğrulama Betiklerinin Kullanımı
 
-İki betik de `.md`, `.txt` ve `.docx` dosyalarını doğrudan okur; Word dosyası değiştirilmez. Dipnotlar denetlenmez, varsa sayısı bildirilir. Claude ve diğer ajanlar betikleri kendileri çalıştırır; aşağıdaki komutlar elle kullanım içindir. Enstitünüz `(Soyad, yıl: sayfa)` biçimini istiyorsa iki betiğe de `--atif-bicimi auae` ekleyin.
+İki betik de `.md`, `.txt` ve `.docx` dosyalarını doğrudan okur; Word dosyası değiştirilmez. Dipnotlar denetlenmez, varsa sayısı bildirilir. Claude ve diğer ajanlar betikleri kendileri çalıştırır; aşağıdaki komutlar elle kullanım içindir. Kurumunuz `(Soyad, yıl: sayfa)` biçimini istiyorsa iki betiğe de `--atif-bicimi iki-nokta` ekleyin.
 
 Komutlarda geçen `$SKILL`, kurulum klasörünüzdür; farklı bir yere kurduysanız yolu değiştirin:
 
@@ -207,16 +207,20 @@ python3 "$SKILL/scripts/kaynakca_dogrula.py" makale.md --offline --json
 
 ---
 
-## 5. Kendi Üniversite/Enstitü veya Dergi Kılavuzunuza Uyarlama
+## 5. Kendi Üniversiteniz veya Derginiz İçin Uyarlama
 
-Paketteki `resources/akdeniz_auae_tez_bicim_rehberi.md` dosyası, bir lisansüstü enstitü tez yazım yönergesinin **eksik kural uydurmadan** nasıl yapılandırılacağını gösteren somut bir örnektir. Kendi üniversiteniz, enstitünüz veya hedef hakemli derginiz için paketi şu üç adımda özelleştirebilirsiniz:
+Beceri belirli bir kuruma bağlı değildir. Kurum kuralı verilmezse APA 7 uygulanır. Kendi kurallarınızı eklemek için:
 
-1. **Yeni bir kurum rehberi oluşturun:** `resources/<kurum_veya_dergi>_bicim_rehberi.md` adıyla yeni bir Markdown dosyası açın.
-2. **Doğrulanmış kurallar ile teyit bekleyen ayrıntıları ayırın:**
-   - Sayfa kenar boşlukları, yazı tipi/punto, satır aralığı, sayfa numaralandırma düzeni (Romen/Arap rakamları) ve Turnitin benzerlik üst sınırları gibi resmî kılavuzdan doğrudan doğruladığınız maddeleri tablo hâlinde yazın.
-   - Enstitünüz uluslararası APA 7 `(Soyad, yıl, s. X)` yerine yerel `(Soyad, yıl: sayfa)` biçimini zorunlu tutuyorsa bu farkı açıkça belirtin (`SKILL.md` Bölüm 1 uyarınca açık kurum kılavuzu varsayılan APA 7'nin önüne geçer; ancak yerel biçim APA 7 diye adlandırılmaz).
-   - Elinizdeki özet belgeden kesinleştirilemeyen ayrıntıları tahmin ederek doldurmayın; dosyanın sonunda *"Güncel Enstitü PDF / `.docx` Şablonundan Teyit Edilecek Noktalar"* başlığı altında listeleyin.
-3. **`SKILL.md` yönlendirme tablosuna bağlayın:** `SKILL.md` içindeki *Görev ve Kılavuz Seçimi* tablosundaki enstitü satırını kendi `./resources/<kurum_veya_dergi>_bicim_rehberi.md` dosyanıza yönlendirin.
+1. `resources/kurum_kilavuzu_sablonu.md` dosyasını tez veya makale klasörünüze `kurum_kilavuzu.md` adıyla kopyalayın:
+
+   ```bash
+   cp ~/.claude/skills/akademik-yazim/resources/kurum_kilavuzu_sablonu.md ./kurum_kilavuzu.md
+   ```
+
+2. Resmî yönergeden doğruladığınız kuralları yazın. Emin olmadıklarınızı *Teyit Edilecekler* bölümünde bırakın.
+3. Ajan bu klasörde çalışırken dosyayı kendiliğinden okur. Dosya sizde kaldığı için beceriyi güncellediğinizde silinmez.
+
+Aynı klasöre beğendiğiniz birkaç paragrafı `uslup_ornekleri.md` adıyla koyarsanız ajan sizin üslubunuzu da izler.
 
 ---
 
