@@ -54,7 +54,7 @@ SENTENCE_END_ABBREVIATIONS = {
     "şti", "inc", "vol", "pp",
 }
 
-_YIL = r"(?:(?:19|20)\d{2}[a-z]?|t\.y\.|n\.d\.)"
+_YIL = r"(?:(?:19|20)\d{2}[a-z]?|(?:t\.y\.|n\.d\.)(?:[-–‑][a-z]\b)?)"
 _ATIF = (
     rf"(?:[^;()]*?,\s*)?{_YIL}(?:\s*,\s*{_YIL})*"
     r"(?:\s*,\s*(?:s|ss|p|pp|m|par|böl)\.[^;()]*|\s*:\s*\d[^;()]*)?"
@@ -378,7 +378,7 @@ def run_style_audit(text: str, atif_bicimi: str = "apa7") -> dict[str, Any]:
     yer_tutucular: list[dict[str, Any]] = []
     bicim_uyarilari: list[dict[str, Any]] = []
 
-    apa_colon_re = re.compile(r"\([^)]*\b(?:19|20)\d{2}[a-z]?\s*:\s*\d+[^)]*\)")
+    apa_colon_re = re.compile(rf"\([^)]*\b{_YIL}\s*:\s*\d+[^)]*\)")
     placeholder_re = re.compile(
         r"(\bTODO\b|\bTBD\b|\bFIXME\b|\[eklenecek\]|\[kaynak\s*ekle\]|\[yer\s*tutucu\])",
         re.IGNORECASE,

@@ -197,9 +197,25 @@ DOI_RE = re.compile(
 )
 RAW_DOI_RE = re.compile(r"\b(10\.\d{4,9}/[^\s<>\]\"']+)\b")
 URL_RE = re.compile(r"https?://[^\s<>\]\"']+")
-YEAR_IN_REF_RE = re.compile(
-    r"\(\s*((?:19|20)\d{2}[a-z]?|t\.y\.|n\.d\.)(?:\s*,\s*[^)]*)?\)\."
-)
+# Yıl: 2020, 2020a; tarihsiz kaynakta t.y., n.d. ve aynı yazarın birden çok tarihsiz kaynağı için t.y.-a
+TARIHSIZ = r"(?:t\.y\.|n\.d\.)(?:[-–‑][a-z]\b)?"
+YIL = rf"(?:(?:19|20)\d{{2}}[a-z]?|{TARIHSIZ})"
+YIL_VAR_RE = re.compile(rf"\b(?:(?:19|20)\d{{2}}[a-z]?\b|{TARIHSIZ})")
+# "t.y" veya "ty." gibi yanlış yazılmış tarihsiz atıflar da sessizce atlanmasın
+YIL_BENZERI_RE = re.compile(r",\s*(?:(?:19|20)\d{2}[a-z]?\b|(?:t\.?\s?y|n\.?\s?d)\.?(?:[-–‑]?[a-z])?\s*(?:$|[,:]))")
+YEAR_IN_REF_RE = re.compile(rf"\(\s*({YIL})(?:\s*,\s*[^)]*)?\)\.")
+
+
+def yil_duzelt(year: str) -> str:
+    """Tire çeşitlerini birleştirir: 't.y.–a' -> 't.y.-a'."""
+    return re.sub(r"[–‑]", "-", year.strip())
+
+
+def yil_koku(year: str) -> str:
+    """Harf ekini atar: '2020a' -> '2020', 't.y.-a' -> 't.y.'."""
+    if re.match(r"^(?:19|20)\d{2}", year):
+        return year[:4]
+    return re.sub(r"-[a-z]$", "", turkce_lower(year))
 
 
 def extract_doi(text: str) -> str | None:
@@ -312,8 +328,8 @@ def parse_references(ref_lines: list[tuple[int, str]]) -> list[ReferenceEntry]:
 
         if ym:
             author_raw = clean[: ym.start()].strip()
-            year = ym.group(1).strip()
-            year_base = year[:4] if re.match(r"^(?:19|20)\d{2}", year) else turkce_lower(year)
+            year = yil_duzelt(ym.group(1))
+            year_base = yil_koku(year)
             rest_for_title = raw[ym_raw.end() :].strip() if ym_raw else clean[ym.end() :].strip()
         else:
             author_raw = clean.split(".")[0].strip()
@@ -371,7 +387,7 @@ def extract_acronyms_from_body(body_lines: list[tuple[int, str]]) -> dict[str, s
     """Metin içinde tanımlanan 'Tam Kurum Adı [KISALTMA] (YYYY)' kısaltmalarını çıkarır."""
     mapping: dict[str, str] = {}
     pat = re.compile(
-        r"([A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşü\s&\-]{3,90}?)\s*\[([A-ZÇĞİÖŞÜ]{2,12})\]\s*(?:\((?:19|20)\d{2}[a-z]?\)|,\s*(?:19|20)\d{2}[a-z]?)"
+        r"([A-ZÇĞİÖŞÜ][A-Za-zÇĞİÖŞÜçğıöşü\s&\-]{3,90}?)\s*\[([A-ZÇĞİÖŞÜ]{2,12})\]\s*(?:\(" + YIL + r"\)|,\s*" + YIL + r")"
     )
     for _, line in body_lines:
         clean = strip_markdown_inline(line)
@@ -420,7 +436,7 @@ def extract_citations(
     apa_format_errors: list[dict[str, Any]] = []
     cozulemeyen: list[dict[str, Any]] = []
 
-    apa_colon_re = re.compile(r"\([^)]*\b(?:19|20)\d{2}[a-z]?\s*:\s*\d+[^)]*\)")
+    apa_colon_re = re.compile(rf"\([^)]*\b{YIL}\s*:\s*\d+[^)]*\)")
     paren_re = re.compile(r"\(([^()]+)\)")
 
     # Bilinen yazar soyadları ve kurumsal kelimeler kümesi (anlatısal atıf sınırı için)
@@ -454,7 +470,7 @@ def extract_citations(
         for m in paren_re.finditer(clean):
             inner = m.group(1).strip()
             # Tarih/yıl içeriyor mu?
-            if not re.search(r"\b(?:19|20)\d{2}[a-z]?\b|\bt\.y\.\b|\bn\.d\.\b", inner):
+            if not YIL_VAR_RE.search(inner) and not YIL_BENZERI_RE.search(inner):
                 continue
             # Yıl aralığı veya salt erişim tarihi/sayı ise atla: (1940–2015), (erişim: 20 Ekim 2026)
             if re.fullmatch(r"(?:19|20)\d{2}\s*[-–—]\s*(?:19|20)\d{2}", inner):
@@ -464,12 +480,12 @@ def extract_citations(
 
             # Durum 1: Anlatısal atıf: yalnızca yıl (ve varsa sayfa konumu) -> "(2016)" veya "(2016, s. 12)"
             narr_m = re.fullmatch(
-                r"((?:19|20)\d{2}[a-z]?|t\.y\.|n\.d\.)(?:\s*,\s*(?:s\.|ss\.|p\.|pp\.|m\.|par\.|böl\.)\s*[^;)]+|\s*:\s*\d[^;)]*)?",
+                rf"({YIL})(?:\s*,\s*(?:s\.|ss\.|p\.|pp\.|m\.|par\.|böl\.)\s*[^;)]+|\s*:\s*\d[^;)]*)?",
                 inner,
             )
             if narr_m:
-                year = narr_m.group(1)
-                year_base = year[:4] if re.match(r"^(?:19|20)\d{2}", year) else turkce_lower(year)
+                year = yil_duzelt(narr_m.group(1))
+                year_base = yil_koku(year)
                 prefix = clean[: m.start()].rstrip()
                 # En yakın cümle/yan cümle başından itibaren yazar ifadesini çıkar
                 clause = re.split(r"[.!?;:]\s+", prefix)[-1].strip()
@@ -498,12 +514,12 @@ def extract_citations(
             for seg in segments:
                 # Örn: "Piller, 2016" veya "Piller vd., 2020, s. 12" veya "Piller, 2016, 2020"
                 seg_m = re.match(
-                    r"^(.+?),\s*((?:(?:19|20)\d{2}[a-z]?|t\.y\.|n\.d\.)(?:\s*,\s*(?:19|20)\d{2}[a-z]?)*)(?:,\s*(?:s\.|ss\.|p\.|pp\.|m\.|par\.|böl\.).*)?(?::\s*\d+.*)?$",
+                    rf"^(.+?),\s*({YIL}(?:\s*,\s*{YIL})*)(?:,\s*(?:s\.|ss\.|p\.|pp\.|m\.|par\.|böl\.).*)?(?::\s*\d+.*)?$",
                     seg,
                 )
                 if not seg_m:
                     # Virgülden sonra yıl geliyorsa atıfa benziyor demektir; sessizce atlama
-                    if re.search(r",\s*(?:19|20)\d{2}[a-z]?\b", seg):
+                    if YIL_BENZERI_RE.search(seg):
                         cozulemeyen.append({"satir": line_no, "metin": f"({seg})"})
                     continue
                 # "Ateşman, 1997, aktaran Kaya, 2020": kaynakçada aranacak eser Kaya'dır
@@ -511,7 +527,7 @@ def extract_citations(
                 # Köşeli parantez kısaltma tanımını temizle: "International Organization for Standardization [ISO]"
                 author_part_clean = re.sub(r"\s*\[[^\]]+\]\s*", " ", author_part).strip()
                 years_part = seg_m.group(2)
-                years = re.findall(r"(?:19|20)\d{2}[a-z]?|t\.y\.|n\.d\.", years_part)
+                years = [yil_duzelt(y) for y in re.findall(YIL, years_part)]
                 # Yazar kısmı sadece rakam/tarih/ay adından ibaretse atıf değildir (ör. "Ağustos 2026")
                 if not re.search(r"[A-Za-zÇĞİÖŞÜçğıöşü]", author_part_clean):
                     continue
@@ -524,7 +540,7 @@ def extract_citations(
 
                 surnames_norm, has_et_al = parse_author_tokens(author_part_clean)
                 for y in years:
-                    y_base = y[:4] if re.match(r"^(?:19|20)\d{2}", y) else turkce_lower(y)
+                    y_base = yil_koku(y)
                     citations.append(
                         CitationOccurrence(
                             line=line_no,
@@ -768,7 +784,9 @@ def detect_duplicate_references(references: list[ReferenceEntry]) -> list[dict[s
             if ref.year_base and ref.year_base == prev.year_base:
                 a1 = ref.surnames_norm[0] if ref.surnames_norm else ref.corporate_norm
                 a2 = prev.surnames_norm[0] if prev.surnames_norm else prev.corporate_norm
-                if a1 and a1 == a2:
+                # Tarihsiz web sayfaları aynı başlığı taşıyabilir; adresleri farklıysa ayrı kaynaktır
+                ayri_sayfa = not ref.year_base.isdigit() and ref.url and prev.url and ref.url != prev.url
+                if a1 and a1 == a2 and not ayri_sayfa:
                     t1 = normalize_ascii(ref.title)
                     t2 = normalize_ascii(prev.title)
                     sim = difflib.SequenceMatcher(None, t1, t2).ratio() if (t1 and t2) else 0.0
@@ -1094,7 +1112,8 @@ def verify_reference_crossref(
         return result
 
     # DOI yoksa: başlık + yazar + yıl ile Crossref bibliyografik arama
-    query_parts = [p for p in (ref.title, " ".join(ref.surnames[:2]), ref.year_base) if p]
+    yil = ref.year_base if ref.year_base.isdigit() else ""
+    query_parts = [p for p in (ref.title, " ".join(ref.surnames[:2]), yil) if p]
     if not query_parts:
         result["durum"] = "crossref_kaydi_yok"
         result["uyarilar"].append("DOI yok ve arama için yeterli alan ayrıştırılamadı (manuel doğrulama gerekir).")

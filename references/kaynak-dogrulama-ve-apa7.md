@@ -78,6 +78,7 @@ Kapsamlı doğrulamada şu tabloyu kur: `iddia | kaynak | okunan bölüm | iliş
 
 - **Varsayılan biçim:** Kurum veya dergi başka bir biçim istemedikçe APA 7 kullan: `(Soyad, yıl)`, konum gerekiyorsa `(Soyad, yıl, s. X)`. `(Soyad, yıl: sayfa)` yerel bir uyarlamadır, APA 7 diye adlandırma.
 - **Grup yazar:** İlk anlatısal atıf `Kurum Adı [KISALTMA] (yıl)`, ilk parantez içi atıf `(Kurum Adı [KISALTMA], yıl)`.
+- **Tarihsiz kaynak:** `(Kurum, t.y.)` yaz. Aynı yazarın birden çok tarihsiz kaynağını `t.y.-a`, `t.y.-b` diye ayır; değişebilen web sayfasında erişim tarihini kaynakçaya ekle.
 - **Yer:** Atfı desteklediği iddianın yanına koy. Parafrazda sayfa zorunlu değildir, doğrudan alıntıda zorunludur.
 - **İkincil aktarım:** Özgün esere ulaşılamıyorsa `aktaran` ile belirt ve kaynakçaya yalnızca okunan eseri yaz.
 - **Kaynakça:** Metin içi atıflarla bire bir eşleşsin. Yalnızca danışılan eserleri ayrı tut.
