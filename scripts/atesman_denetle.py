@@ -16,7 +16,7 @@ Yalnızca Python 3 standart kütüphanesini kullanır; dış bağımlılık gere
    - Genel puan, ana bölüm (##) puanları, 30–60 aralığı dışındaki paragraflar ve çok uzun cümleler raporlanır
 3. Akademik biçim ve üslup tarayıcısı:
    - APA 7 dışı '(Soyad, yıl: sayfa)' atıf biçimi tespiti (--atif-bicimi auae ile kapatılır)
-   - Mekanik tekrar kalıpları ve belirsiz kaynak kalıpları
+   - Mekanik tekrar kalıpları ve belirsiz kaynak kalıpları (yalnızca uyarı, --strict bunlarda durmaz)
    - Doldurulmamış yer tutucu (TODO/TBD/[eklenecek] vb.) tespiti
    - Tırnak / kesme işareti biçim tutarlılığı (düz vs. kıvrık karışımı) ve emoji kontrolü
 """
@@ -35,6 +35,7 @@ from belge_oku import BelgeOkumaHatasi, belge_oku
 
 ATESMAN_ALT = 30.0
 ATESMAN_UST = 60.0
+KISA_METIN = 100  # bundan kısa metin veya bölümde üst sınır aranmaz; birkaç kısa cümle puanı kolayca 60'ın üstüne çıkarır
 COK_UZUN_CUMLE = 25  # bu kelime sayısını aşan cümleler bölünmesi için ayrıca listelenir
 
 TURKISH_VOWELS = set("aeıioöuüAEIİOÖUÜâîûÂÎÛ")
@@ -564,7 +565,9 @@ def analyze_text(
 
 
 def aralikta(stats: dict[str, Any]) -> bool:
-    return stats["kelime_sayisi"] > 0 and ATESMAN_ALT <= stats["atesman_puani"] <= ATESMAN_UST
+    if stats["kelime_sayisi"] == 0 or stats["atesman_puani"] < ATESMAN_ALT:
+        return False
+    return stats["atesman_puani"] <= ATESMAN_UST or stats["kelime_sayisi"] < KISA_METIN
 
 
 def has_strict_violations(report: dict[str, Any]) -> bool:
@@ -581,9 +584,9 @@ def has_strict_violations(report: dict[str, Any]) -> bool:
     # Kolay okunan tek paragraf ihlal değildir; aksi kural cümle uzatmaya iterdi.
     if any(pr["atesman_puani"] < ATESMAN_ALT for pr in report["aralik_disi_paragraflar"]):
         return True
+    # Kalıp eşleşmesi ihlal değildir: "çok boyutlu" gibi bir ifade teknik terim olabilir, bağlamı insan/ajan tartar.
     if (
-        ud["mekanik_kalip_sayisi"] > 0
-        or ud["apa_hatali_atif_sayisi"] > 0
+        ud["apa_hatali_atif_sayisi"] > 0
         or ud["yer_tutucu_sayisi"] > 0
         or ud["bicim_uyari_sayisi"] > 0
     ):
@@ -650,7 +653,8 @@ def format_text_report(report: dict[str, Any]) -> str:
             )
     lines.append("")
     lines.append("[6] ÜSLUP, APA 7 VE BİÇİM TARAYICISI")
-    lines.append(f"  - Mekanik tekrar kalıbı sayısı   : {ud['mekanik_kalip_sayisi']}")
+    not_kalip = " (uyarı: somut bilgi taşımıyorsa değiştir, yerindeyse bırak)" if ud["mekanik_kalip_sayisi"] else ""
+    lines.append(f"  - Mekanik tekrar kalıbı sayısı   : {ud['mekanik_kalip_sayisi']}{not_kalip}")
     for mk in ud["mekanik_kaliplar"]:
         lines.append(f"    * Satır {mk['satir']} [{mk['kalip']}]: \"{mk['eslesme']}\"")
     lines.append(f"  - Hatalı APA '(Soyad, yıl: s.)'  : {ud['apa_hatali_atif_sayisi']}")

@@ -21,7 +21,7 @@ Yapay zekâ destekli akademik araştırma ve yazım süreçlerinde dört yapısa
 - **Kaynak, Künye ve DOI Halüsinasyonunu Önleme:** Kaynak keşfi, kimlik doğrulaması, içerik okuması ve iddiaya uygunluk değerlendirmesi birbirinden ayrı işlemler olarak tanımlanır. Yalnızca Python 3 standart kütüphanesiyle çalışan `kaynakca_dogrula.py` aracı, metin içi APA 7 atıfları ile `Kaynakça` arasındaki bire bir eşleşmeyi ve Crossref REST API üzerinden DOI çözümlenmesini, yazar/yıl/başlık uyumunu ve geri çekilme (*retraction*) durumunu otomatik olarak denetler.
 - **Erişim Düzeyi ve Kanıt Şeffaflığı:** Tam metni incelenen eserler, yalnızca özgün özeti görülen çalışmalar ve yalnızca bibliyografik kaydına ulaşılan yayınlar için açık kullanım sınırları koyar. Yalnızca özeti okunan bir makaleden sayfa numaralı doğrudan alıntı üretilmesini veya okunmamış birincil kaynağın kaynakçaya eklenmesini engeller.
 - **Doğal Akademik Türkçe ve Ateşman (1997) 30–60 Kalibrasyonu:** Yüksek lisans ve doktora düzeyini gereksiz isimleştirmelerle veya takibi güç yan cümle zincirleriyle eşitlemez. `atesman_denetle.py` aracı; yazarın Türkçe düz yazısını Ateşman (1997) okunabilirlik ölçeğinde **30–60 puan** bandında tutar, yapay zekâya özgü mekanik kalıpları (*"yalnızca X değil, aynı zamanda Y"*, *"önemle belirtmek gerekir"*, *"bu da … göstermektedir"* vb.), APA 7 dışı `(Soyad, yıl: sayfa)` hatalarını, düz/kıvrık tırnak karışımlarını ve unutulmuş yer tutucuları satır numarasıyla yakalar.
-- **Kademeli Açılım (*Progressive Disclosure*) Mimarisi:** Ana `SKILL.md` dosyası yalnızca her görevde geçerli çekirdek dürüstlük ilkelerini ve görev yönlendirme tablosunu içerir (~120 satır). Ayrıntılı referans kılavuzları ve şablonlar yalnızca ilgili görev türü tetiklendiğinde okunur; böylece modelin bağlam penceresi (*context window*) gereksiz kurallarla şişmez.
+- **Kademeli Açılım (*Progressive Disclosure*) Mimarisi:** Ana `SKILL.md` dosyası yalnızca her görevde geçerli çekirdek dürüstlük ilkelerini ve görev yönlendirme tablosunu içerir (~90 satır). Ayrıntılı referans kılavuzları ve şablonlar yalnızca ilgili görev türü tetiklendiğinde okunur; böylece modelin bağlam penceresi (*context window*) gereksiz kurallarla şişmez.
 
 ---
 
@@ -36,6 +36,7 @@ akademik-yazim/
 ├── references/
 │   ├── kaynak-dogrulama-ve-apa7.md                 # Kaynak arama sırası, erişim düzeyi tablosu, sentez ve APA 7
 │   ├── arastirma-tasarimi-ve-analiz.md             # Nicel/nitel/karma yöntem, veri analizi, etik ve mevzuat doğrulama
+│   ├── ornekler.md                                 # Önce/sonra paragraf örnekleri ve dokunulmayacak metin örneği
 │   ├── dogal-turkce-ve-yapi.md                     # Ateşman 30–60 kalibrasyonu, paragraf mimarisi ve düzenleme sınırları
 │   └── tez-hafizasi-ve-dergi-sureci.md             # 80–150 s. tez hafıza yönetimi, IMRaD, cover letter ve hakeme yanıt
 ├── resources/
@@ -53,6 +54,7 @@ akademik-yazim/
 | `references/kaynak-dogrulama-ve-apa7.md` | Referans Kılavuz | Literatür taraması, kaynak/DOI doğrulaması, `iddia–kaynak` eşleştirme tablosu kurulumu, tematik sentez ve APA 7 denetimi. |
 | `references/arastirma-tasarimi-ve-analiz.md` | Referans Kılavuz | Tez önerisi ve yöntem eleştirisi (`sorun → akademik sonucu → somut düzeltme`), nicel/nitel/karma tasarım, yeniden üretilebilir analiz ve mevzuat yürürlük kontrolü. |
 | `references/dogal-turkce-ve-yapi.md` | Referans Kılavuz | Türkçe akademik metin yazımı, dil/üslup düzenlemesi, Ateşman 30–60 cümle kalibrasyonu, paragraf kurgusu ve yeniden ifade (*parafraz*) sınırları. |
+| `references/ornekler.md` | Örnekler | Kuralların önce/sonra paragraflarla uygulanışı. Çalışma klasörünüze `uslup_ornekleri.md` koyarsanız ajan sizin üslubunuzu ondan alır. |
 | `references/tez-hafizasi-ve-dergi-sureci.md` | Referans Kılavuz | Çok bölümlü tezlerde terim/soru/kaynak tutarlılığı ile hakemli dergi başvurularında IMRaD, sunuş mektubu ve hakem revizyonu yönetimi. |
 | `resources/tez_ve_hakem_sablonlari.md` | Hazır Şablonlar | Projeye kopyalanabilir *Canlı Kavram Sözlüğü*, *Soru–Yöntem–Bulgu İzleme Matrisi*, *Ana Kaynak Havuzu*, *Cover Letter* ve *Hakeme Yanıt Tablosu*. |
 | `resources/akdeniz_auae_tez_bicim_rehberi.md` | Kurumsal Rehber | Akdeniz Üniversitesi Akdeniz Uygarlıkları Araştırma Enstitüsü (AUAE) tez biçim, sayfa düzeni, atıf farkı ve Turnitin kuralları (diğer enstitüler için uyarlama örneği). |
@@ -172,9 +174,10 @@ cat taslak_paragraf.md | python3 "$SKILL/scripts/atesman_denetle.py" -
 
 **Raporlanan ölçütler ve çıkış kodları:**
 - **Üç ayrı kelime sayımı:** `toplam_kelime_wc_w` (`wc -w` eşdeğeri), `toplam_kelime_temiz` (Markdown işaretlerinden arındırılmış toplam) ve `govde_nesir_kelime` (`Kaynakça`, tablolar ve blok alıntılar hariç gövde metin). (`--min-words` / `--max-words` verildiğinde hem `wc -w` hem `govde_nesir_kelime` bu aralığa göre denetlenir.)
-- **Ateşman (1997) 30–60 analizi:** Genel puan, her `##` ana bölümünün puanı, 30'un altına düşen veya 60'ın üstüne çıkan paragrafların satır numaraları, uç cümle (`>16` veya `<6` kelime) dağılımı ve 25 kelimeyi aşan cümleler. Parantez içi atıflar, kapak satırları ve tablo etiketleri puana girmez. `--strict`, 60'ın üstündeki tek paragrafı ihlal saymaz. *(Pratik ipucu: Türkçe akademik metinlerde ~2,80–3,00 hece/kelime yoğunluğunda ortalama 10–14 kelimelik cümleler kurmak metni doğal biçimde 48–60 puan bandına yerleştirir.)*
-- **Üslup ve biçim denetimi:** Mekanik kalıplar, belirsiz atıflar (*"uzmanlara göre"*), APA 7 dışı `(Soyad, yıl: sayfa)` gösterimi, `TODO`/`[eklenecek]` yer tutucuları, düz/kıvrık tırnak karışımı ve resmî metne sızmış emojiler.
-- **Çıkış kodları:** `0` = sorun yok; `1` = dosya okunamadı, boş veya desteklenmeyen biçimde; `2` = `--strict` modunda okunabilirlik, kelime sınırı veya biçim/üslup ihlali tespit edildi.
+- **Ateşman (1997) 30–60 analizi:** Genel puan, her `##` ana bölümünün puanı, 30'un altına düşen veya 60'ın üstüne çıkan paragrafların satır numaraları, uç cümle (`>16` veya `<6` kelime) dağılımı ve 25 kelimeyi aşan cümleler. Parantez içi atıflar, kapak satırları ve tablo etiketleri puana girmez. `--strict`, 60'ın üstündeki tek paragrafı veya 100 kelimeden kısa metni ihlal saymaz. *(Pratik ipucu: Türkçe akademik metinlerde ~2,80–3,00 hece/kelime yoğunluğunda ortalama 10–14 kelimelik cümleler kurmak metni doğal biçimde 48–60 puan bandına yerleştirir.)*
+- **Üslup uyarıları:** Mekanik kalıplar ve belirsiz atıflar (*"uzmanlara göre"*) listelenir ama `--strict` bunlarda durmaz; ifade yerindeyse bırakabilirsiniz.
+- **Biçim denetimi:** APA 7 dışı `(Soyad, yıl: sayfa)` gösterimi, `TODO`/`[eklenecek]` yer tutucuları, düz/kıvrık tırnak karışımı ve resmî metne sızmış emojiler.
+- **Çıkış kodları:** `0` = sorun yok; `1` = dosya okunamadı, boş veya desteklenmeyen biçimde; `2` = `--strict` modunda okunabilirlik, kelime sınırı veya biçim ihlali tespit edildi.
 
 ### 4.2. APA 7 Atıf–Kaynakça Eşleşme ve Crossref Doğrulayıcısı (`scripts/kaynakca_dogrula.py`)
 
@@ -213,7 +216,7 @@ Paketteki `resources/akdeniz_auae_tez_bicim_rehberi.md` dosyası, bir lisansüst
    - Sayfa kenar boşlukları, yazı tipi/punto, satır aralığı, sayfa numaralandırma düzeni (Romen/Arap rakamları) ve Turnitin benzerlik üst sınırları gibi resmî kılavuzdan doğrudan doğruladığınız maddeleri tablo hâlinde yazın.
    - Enstitünüz uluslararası APA 7 `(Soyad, yıl, s. X)` yerine yerel `(Soyad, yıl: sayfa)` biçimini zorunlu tutuyorsa bu farkı açıkça belirtin (`SKILL.md` Bölüm 1 uyarınca açık kurum kılavuzu varsayılan APA 7'nin önüne geçer; ancak yerel biçim APA 7 diye adlandırılmaz).
    - Elinizdeki özet belgeden kesinleştirilemeyen ayrıntıları tahmin ederek doldurmayın; dosyanın sonunda *"Güncel Enstitü PDF / `.docx` Şablonundan Teyit Edilecek Noktalar"* başlığı altında listeleyin.
-3. **`SKILL.md` yönlendirme tablosuna bağlayın:** `SKILL.md` içindeki *Görev Ölçekleme ve Kademeli Açılım* tablosundaki enstitü satırını kendi `./resources/<kurum_veya_dergi>_bicim_rehberi.md` dosyanıza yönlendirin.
+3. **`SKILL.md` yönlendirme tablosuna bağlayın:** `SKILL.md` içindeki *Görev ve Kılavuz Seçimi* tablosundaki enstitü satırını kendi `./resources/<kurum_veya_dergi>_bicim_rehberi.md` dosyanıza yönlendirin.
 
 ---
 
